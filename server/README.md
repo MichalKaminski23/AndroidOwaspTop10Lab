@@ -21,7 +21,17 @@ Polecenia wykonuj z katalogu `server`:
 ```powershell
 cd server
 docker build -t owasp-mobile-lab-server .
-docker run --name owasp-mobile-lab-server -p 8000:8000 owasp-mobile-lab-server
+docker run -d --name owasp-mobile-lab-server -p 8443:8443 -v "${PWD}:/app" owasp-mobile-lab-server
+```
+
+Certyfikat i klucz są odczytywane z katalogu `certs/` zamontowanego jako
+`/app/certs` w kontenerze. Jeśli uruchamiasz Uvicorn ręcznie, użyj pełnych
+ścieżek:
+
+```powershell
+docker run -d --name owasp-mobile-lab-server -p 8443:8443 -v "${PWD}:/app" `
+  owasp-mobile-lab-server uvicorn main:app --host 0.0.0.0 --port 8443 `
+  --ssl-keyfile /app/certs/key.pem --ssl-certfile /app/certs/cert.pem --reload
 ```
 
 Po uruchomieniu:
@@ -111,11 +121,44 @@ Pliki są zapisywane w katalogu `certs/`:
 Certyfikat jest przeznaczony wyłącznie do lokalnych testów i nie jest
 zaufany przez systemy ani przeglądarki. Nie udostępniaj klucza prywatnego.
 
-Obecny `Dockerfile` uruchamia Uvicorn w trybie HTTP na porcie `8000`.
-Mimo że port `8443` jest zadeklarowany w Dockerfile, HTTPS nie jest
-uruchamiane automatycznie. Do obsługi HTTPS trzeba dodatkowo uruchomić
-Uvicorn z parametrami `--ssl-keyfile` i `--ssl-certfile` oraz udostępnić
-port `8443`.
+### NOWE: certyfikat zaufany lokalnie przez `mkcert`
+
+Aby usunąć ostrzeżenie „Niezabezpieczona” w przeglądarce podczas pracy
+z `https://localhost:8443`, można wygenerować lokalnie zaufany certyfikat
+narzędziem `mkcert`:
+
+```powershell
+winget install FiloSottile.mkcert
+mkcert -install
+
+cd C:\Users\Michal\AndroidOwaspTop10Lab\server
+mkcert -cert-file certs\cert.pem -key-file certs\key.pem `
+  localhost 127.0.0.1 10.0.2.2
+```
+
+Polecenie `mkcert -install` dodaje lokalny urząd certyfikacji do zaufanych
+certyfikatów systemu Windows. Po wygenerowaniu certyfikatów przebuduj obraz
+i uruchom kontener:
+
+```powershell
+docker build -t owasp-mobile-lab-server .
+docker rm -f owasp-mobile-lab-server 2>$null
+docker run -d --name owasp-mobile-lab-server -p 8443:8443 `
+  -v "${PWD}:/app" owasp-mobile-lab-server
+```
+
+Następnie otwórz `https://localhost:8443/docs`. Ta konfiguracja jest
+przeznaczona wyłącznie do lokalnego środowiska testowego. Nie udostępniaj
+pliku `certs\key.pem`.
+
+Obecny `Dockerfile` uruchamia Uvicorn w trybie HTTPS na porcie `8443`,
+korzystając z `/app/certs/key.pem` i `/app/certs/cert.pem`. Aby uruchomić
+wariant HTTP, nadpisz polecenie kontenera:
+
+```powershell
+docker run --name owasp-mobile-lab-server -p 8000:8000 `
+  owasp-mobile-lab-server uvicorn main:app --host 0.0.0.0 --port 8000
+```
 
 ## Uruchomienie bez Dockera (opcjonalne)
 

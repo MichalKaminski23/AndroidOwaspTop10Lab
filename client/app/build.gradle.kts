@@ -58,6 +58,20 @@ android {
     }
 }
 
+androidComponents {
+    onVariants { variant ->
+        if (variant.flavorName == "vulnerable") {
+            project.tasks.named("preBuild").configure {
+                dependsOn("setupAdbReverseHttp")
+            }
+        } else if (variant.flavorName == "secure") {
+            project.tasks.named("preBuild").configure {
+                dependsOn("setupAdbReverseHttps")
+            }
+        }
+    }
+}
+
 dependencies {
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.appcompat)
@@ -73,18 +87,18 @@ dependencies {
 }
 
 tasks.register<Exec>("setupAdbReverseHttp") {
-    description =
-        "Sets up ADB reverse port forwarding for HTTP (port 8000) to allow the Android emulator to communicate with the backend server running on the host machine."
-    val sdkDirectory = androidComponents
-        .sdkComponents
-        .sdkDirectory
-        .get()
-        .asFile
-
+    description = "Sets up ADB reverse port forwarding for HTTP (port 8000)"
+    val sdkDirectory = androidComponents.sdkComponents.sdkDirectory.get().asFile
     val adbExecutable = File(sdkDirectory, "platform-tools/adb.exe")
 
-    commandLine(adbExecutable, "reverse", "tcp:8000", "tcp:8000")
-    isIgnoreExitValue = false
+    commandLine(
+        "cmd",
+        "/c",
+        "${adbExecutable.absolutePath} wait-for-device && ${adbExecutable.absolutePath} reverse tcp:8000 tcp:8000"
+    )
+
+    isIgnoreExitValue = true
+    outputs.upToDateWhen { false }
 }
 
 tasks.register<Exec>("setupAdbReverseHttps") {
@@ -98,14 +112,12 @@ tasks.register<Exec>("setupAdbReverseHttps") {
 
     val adbExecutable = File(sdkDirectory, "platform-tools/adb.exe")
 
-    commandLine(adbExecutable, "reverse", "tcp:8443", "tcp:8443")
-    isIgnoreExitValue = false
-}
-
-tasks.matching { it.name == "installVulnerableDebug" }.configureEach {
-    dependsOn("setupAdbReverseHttp")
-}
-
-tasks.matching { it.name == "installSecureDebug" }.configureEach {
-    dependsOn("setupAdbReverseHttps")
+    commandLine(
+        "cmd",
+        "/c",
+        "${adbExecutable.absolutePath} wait-for-device && ${adbExecutable.absolutePath} reverse tcp:8443 tcp:8443"
+    )
+    
+    isIgnoreExitValue = true
+    outputs.upToDateWhen { false }
 }
