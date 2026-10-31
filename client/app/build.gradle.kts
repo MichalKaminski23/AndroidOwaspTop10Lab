@@ -29,6 +29,7 @@ android {
             dimension = "security"
             applicationIdSuffix = ".vulnerable"
             versionNameSuffix = "-vulnerable"
+            //buildConfigField("String", "BASE_URL", "\"http://127.0.0.1:8000\"")
             buildConfigField("String", "BASE_URL", "\"http://127.0.0.1:8000\"")
         }
         create("secure") {
@@ -36,6 +37,7 @@ android {
             applicationIdSuffix = ".secure"
             versionNameSuffix = "-secure"
             buildConfigField("String", "BASE_URL", "\"https://127.0.0.1:8443\"")
+            //buildConfigField("String", "BASE_URL", "\"https://192.168.1.24:8443\"")
         }
     }
 
@@ -117,7 +119,7 @@ tasks.register<Exec>("setupAdbReverseHttps") {
         "/c",
         "${adbExecutable.absolutePath} wait-for-device && ${adbExecutable.absolutePath} reverse tcp:8443 tcp:8443"
     )
-    
+
     isIgnoreExitValue = true
     outputs.upToDateWhen { false }
 }

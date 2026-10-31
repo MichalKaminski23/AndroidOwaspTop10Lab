@@ -29,6 +29,7 @@ cert = (
         x509.SubjectAlternativeName(
             [
                 x509.IPAddress(ipaddress.IPv4Address("127.0.0.1")),
+                #x509.IPAddress(ipaddress.IPv4Address("10.0.2.2")),
                 x509.DNSName("localhost"),
             ]
         ),

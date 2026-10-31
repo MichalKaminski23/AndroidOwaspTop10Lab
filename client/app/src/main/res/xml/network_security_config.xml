@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Konfiguracja dla adresu lokalnego backendu -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <trust-anchors>
+            <!-- Ufaj certyfikatowi z folderu res/raw -->
+            <certificates src="@raw/cert" />
+            <!-- Ufaj również certyfikatom systemowym -->
+            <certificates src="system" />
+            <!-- Ufaj również certyfikatom użytkownika -->
+            <certificates src="user" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

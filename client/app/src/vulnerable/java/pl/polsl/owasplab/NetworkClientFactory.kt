@@ -1,19 +1,25 @@
 package pl.polsl.owasplab
 
+import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.net.InetSocketAddress
+import java.net.Proxy
 
 object NetworkClientFactory {
-    fun create(): NetworkClient = VulnerableNetworkClient()
+    fun create(context: Context? = null): NetworkClient = VulnerableNetworkClient()
 }
 
 private class VulnerableNetworkClient : NetworkClient {
     //private val tag = "OWASP_LAB"
-    private val client = OkHttpClient()
+    val client = OkHttpClient.Builder()
+        // 10.0.2.2 wskazuje na maszynę-hosta (Twój komputer z Burp Suite) z wnętrza emulatora:
+        .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("10.0.2.2", 8080)))
+        .build()
     private val baseUrl = BuildConfig.BASE_URL
 
     override suspend fun pingBackend(): String = withContext(Dispatchers.IO) {

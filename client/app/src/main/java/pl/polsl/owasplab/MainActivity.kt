@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
-    private val networkClient = NetworkClientFactory.create()
+    private val networkClient by lazy { NetworkClientFactory.create(this) }
     private val scope = CoroutineScope(Dispatchers.Main)
 
     override fun onCreate(savedInstanceState: Bundle?) {
