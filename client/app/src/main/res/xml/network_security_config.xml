@@ -1,14 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
     <!-- Konfiguracja dla adresu lokalnego backendu -->
+    <debug-overrides>
+        <trust-anchors>
+            <!-- Wymagane, aby aplikacja akceptowała certyfikat PortSwigger CA -->
+            <certificates src="user" />
+            <certificates src="system" />
+        </trust-anchors>
+    </debug-overrides>
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+<!--        <domain includeSubdomains="false">10.0.2.2</domain>-->
         <trust-anchors>
             <!-- Ufaj certyfikatowi z folderu res/raw -->
-            <certificates src="@raw/cert" />
+            <certificates src="@raw/server_cert" />
             <!-- Ufaj również certyfikatom systemowym -->
             <certificates src="system" />
-            <!-- Ufaj również certyfikatom użytkownika -->
+<!--            &lt;!&ndash; Ufaj również certyfikatom użytkownika &ndash;&gt;-->
             <certificates src="user" />
         </trust-anchors>
     </domain-config>

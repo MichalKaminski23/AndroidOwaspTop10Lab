@@ -26,10 +26,14 @@ cert = (
     .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
     .not_valid_after(datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=365))
     .add_extension(
+        x509.BasicConstraints(ca=True, path_length=None),
+        critical=True,
+    )
+    .add_extension(
         x509.SubjectAlternativeName(
             [
                 x509.IPAddress(ipaddress.IPv4Address("127.0.0.1")),
-                #x509.IPAddress(ipaddress.IPv4Address("10.0.2.2")),
+                x509.IPAddress(ipaddress.IPv4Address("10.0.2.2")),
                 x509.DNSName("localhost"),
             ]
         ),
