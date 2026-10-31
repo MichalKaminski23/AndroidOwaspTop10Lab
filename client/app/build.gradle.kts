@@ -85,6 +85,7 @@ dependencies {
 
     implementation(libs.okhttp) // M5
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.security.crypto) // M9
 }
 
 // M5

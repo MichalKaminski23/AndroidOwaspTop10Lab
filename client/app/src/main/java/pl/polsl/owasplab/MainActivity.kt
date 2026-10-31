@@ -8,7 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import pl.polsl.owasplab.m5_communication.M5CommunicationActivity
-//import pl.polsl.owasplab.m9_datastorage.M9DataStorageActivity
+import pl.polsl.owasplab.m9_datastorage.M9DataStorageActivity
 import pl.polsl.owasplab.utils.CategoryStatus
 import pl.polsl.owasplab.utils.OwaspCategory
 import pl.polsl.owasplab.utils.OwaspCategoryAdapter
@@ -77,8 +77,9 @@ class MainActivity : AppCompatActivity() {
             OwaspCategory(
                 code = "M9",
                 title = "Insecure Data Storage",
-                description = "Niezabezpieczone przechowywanie danych w SharedPreferences, plikach lub bazach danych.",
-                status = CategoryStatus.PLANNED
+                description = "Niezabezpieczone przechowywanie danych w SharedPreferences i plikach vs EncryptedSharedPreferences.",
+                status = CategoryStatus.READY,
+                destinationActivity = M9DataStorageActivity::class.java
             ),
             OwaspCategory(
                 code = "M10",

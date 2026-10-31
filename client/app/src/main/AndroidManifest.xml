@@ -29,5 +29,10 @@
             android:name=".m5_communication.M5CommunicationActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <!-- M9 -->
+        <activity
+            android:name=".m9_datastorage.M9DataStorageActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>
