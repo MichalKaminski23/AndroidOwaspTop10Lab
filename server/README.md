@@ -14,32 +14,43 @@ produkcyjnym.
 Do uruchomienia przez Docker nie trzeba instalować lokalnie Pythona ani
 pakietów z `requirements.txt`. Są one instalowane podczas budowania obrazu.
 
-## Uruchomienie przez Dockerfile
+## Uruchomienie przez Docker
 
 Polecenia wykonuj z katalogu `server`:
 
 ```powershell
 cd server
 docker build -t owasp-mobile-lab-server .
-docker run -d --name owasp-mobile-lab-server -p 8443:8443 -v "${PWD}:/app" owasp-mobile-lab-server
 ```
+
+### HTTP
+
+Ten wariant jest używany przez podatną wersję aplikacji:
+
+```powershell
+docker run -d --name owasp-mobile-lab-server-http -p 8000:8000 `
+  -v "${PWD}:/app" owasp-mobile-lab-server `
+  uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+### HTTPS
 
 Certyfikat i klucz są odczytywane z katalogu `certs/` zamontowanego jako
 `/app/certs` w kontenerze. Jeśli uruchamiasz Uvicorn ręcznie, użyj pełnych
 ścieżek:
 
 ```powershell
-docker run -d --name owasp-mobile-lab-server -p 8443:8443 -v "${PWD}:/app" `
-  owasp-mobile-lab-server uvicorn main:app --host 0.0.0.0 --port 8443 `
-  --ssl-keyfile /app/certs/key.pem --ssl-certfile /app/certs/cert.pem --reload
+docker run -d --name owasp-mobile-lab-server-https -p 8443:8443 `
+  -v "${PWD}:/app" owasp-mobile-lab-server
 ```
 
 Po uruchomieniu:
 
-- API: <http://localhost:8000>
-- dokumentacja Swagger UI (opisy po polsku): <http://localhost:8000/docs>
-- dokumentacja OpenAPI: <http://localhost:8000/redoc>
-- test dostępności: <http://localhost:8000/api/health>
+- HTTP API: <http://localhost:8000>
+- HTTPS API: <https://localhost:8443>
+- dokumentacja Swagger UI: `/docs`
+- dokumentacja OpenAPI: `/redoc`
+- test dostępności: `/api/health`
 
 Sprawdzenie endpointu zdrowia z PowerShell:
 
@@ -47,18 +58,26 @@ Sprawdzenie endpointu zdrowia z PowerShell:
 Invoke-RestMethod http://localhost:8000/api/health
 ```
 
+Sprawdzenie endpointu HTTPS (certyfikat laboratoryjny):
+
+```powershell
+curl.exe -k https://localhost:8443/api/health
+```
+
 Oczekiwana odpowiedź:
 
 ```json
-{"status":"ok"}
+{ "status": "ok" }
 ```
 
 Zatrzymanie i usunięcie kontenera:
 
 ```powershell
-docker stop owasp-mobile-lab-server
-docker rm owasp-mobile-lab-server
+docker stop owasp-mobile-lab-server-http
+docker rm owasp-mobile-lab-server-http
 ```
+
+W przypadku HTTPS użyj nazwy `owasp-mobile-lab-server-https`.
 
 ## Endpointy
 
@@ -120,45 +139,6 @@ Pliki są zapisywane w katalogu `certs/`:
 
 Certyfikat jest przeznaczony wyłącznie do lokalnych testów i nie jest
 zaufany przez systemy ani przeglądarki. Nie udostępniaj klucza prywatnego.
-
-### NOWE: certyfikat zaufany lokalnie przez `mkcert`
-
-Aby usunąć ostrzeżenie „Niezabezpieczona” w przeglądarce podczas pracy
-z `https://localhost:8443`, można wygenerować lokalnie zaufany certyfikat
-narzędziem `mkcert`:
-
-```powershell
-winget install FiloSottile.mkcert
-mkcert -install
-
-cd C:\Users\Michal\AndroidOwaspTop10Lab\server
-mkcert -cert-file certs\cert.pem -key-file certs\key.pem `
-  localhost 127.0.0.1 10.0.2.2
-```
-
-Polecenie `mkcert -install` dodaje lokalny urząd certyfikacji do zaufanych
-certyfikatów systemu Windows. Po wygenerowaniu certyfikatów przebuduj obraz
-i uruchom kontener:
-
-```powershell
-docker build -t owasp-mobile-lab-server .
-docker rm -f owasp-mobile-lab-server 2>$null
-docker run -d --name owasp-mobile-lab-server -p 8443:8443 `
-  -v "${PWD}:/app" owasp-mobile-lab-server
-```
-
-Następnie otwórz `https://localhost:8443/docs`. Ta konfiguracja jest
-przeznaczona wyłącznie do lokalnego środowiska testowego. Nie udostępniaj
-pliku `certs\key.pem`.
-
-Obecny `Dockerfile` uruchamia Uvicorn w trybie HTTPS na porcie `8443`,
-korzystając z `/app/certs/key.pem` i `/app/certs/cert.pem`. Aby uruchomić
-wariant HTTP, nadpisz polecenie kontenera:
-
-```powershell
-docker run --name owasp-mobile-lab-server -p 8000:8000 `
-  owasp-mobile-lab-server uvicorn main:app --host 0.0.0.0 --port 8000
-```
 
 ## Uruchomienie bez Dockera (opcjonalne)
 

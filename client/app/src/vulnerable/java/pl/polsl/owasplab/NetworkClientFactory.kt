@@ -15,10 +15,8 @@ object NetworkClientFactory {
 }
 
 private class VulnerableNetworkClient : NetworkClient {
-    //private val tag = "OWASP_LAB"
-    val client = OkHttpClient.Builder()
-        // 10.0.2.2 wskazuje na maszynę-hosta (Twój komputer z Burp Suite) z wnętrza emulatora:
-        .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("10.0.2.2", 8080)))
+    private val client = OkHttpClient.Builder()
+        // .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("10.0.2.2", 8080)))
         .build()
     private val baseUrl = BuildConfig.BASE_URL
 
@@ -28,7 +26,7 @@ private class VulnerableNetworkClient : NetworkClient {
             .build()
 
         client.newCall(request).execute().use { response ->
-            response.body?.string() ?: "Brak treści odpowiedzi"
+            response.body.string()
         }
     }
 
@@ -43,7 +41,7 @@ private class VulnerableNetworkClient : NetworkClient {
                 .build()
 
             client.newCall(request).execute().use { response ->
-                response.body?.string() ?: "Błąd: brak odpowiedzi"
+                response.body.string()
             }
         }
 }

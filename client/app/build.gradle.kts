@@ -29,7 +29,6 @@ android {
             dimension = "security"
             applicationIdSuffix = ".vulnerable"
             versionNameSuffix = "-vulnerable"
-            //buildConfigField("String", "BASE_URL", "\"http://127.0.0.1:8000\"")
             buildConfigField("String", "BASE_URL", "\"http://127.0.0.1:8000\"")
         }
         create("secure") {
@@ -37,7 +36,6 @@ android {
             applicationIdSuffix = ".secure"
             versionNameSuffix = "-secure"
             buildConfigField("String", "BASE_URL", "\"https://127.0.0.1:8443\"")
-            //buildConfigField("String", "BASE_URL", "\"https://192.168.1.24:8443\"")
         }
     }
 
@@ -51,7 +49,7 @@ android {
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
-            ) // to jest do magisterki bardzo potrzebne po apk optymalizuje
+            )
         }
     }
     compileOptions {

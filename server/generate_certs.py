@@ -13,7 +13,7 @@ private_key = rsa.generate_private_key(
 subject = issuer = x509.Name(
     [
         x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1"),
-        x509.NameAttribute(NameOID.ORGANIZATION_NAME, "OWASP Lab Local"),
+        x509.NameAttribute(NameOID.ORGANIZATION_NAME, "owasp-mobile-lab-server"),
     ]
 )
 
@@ -54,4 +54,4 @@ with open("certs/key.pem", "wb") as f:
 with open("certs/cert.pem", "wb") as f:
     f.write(cert.public_bytes(serialization.Encoding.PEM))
 
-print("Wygenerowano key.pem i cert.pem dla 127.0.0.1!")
+print("Wygenerowano key.pem i cert.pem w katalogu certs")
