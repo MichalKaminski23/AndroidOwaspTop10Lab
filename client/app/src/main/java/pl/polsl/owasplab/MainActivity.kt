@@ -1,50 +1,103 @@
 package pl.polsl.owasplab
 
+import android.content.Intent
 import android.os.Bundle
-import android.widget.Button
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import pl.polsl.owasplab.m5_communication.M5CommunicationActivity
+//import pl.polsl.owasplab.m9_datastorage.M9DataStorageActivity
+import pl.polsl.owasplab.utils.CategoryStatus
+import pl.polsl.owasplab.utils.OwaspCategory
+import pl.polsl.owasplab.utils.OwaspCategoryAdapter
 
 class MainActivity : AppCompatActivity() {
-
-    private val networkClient by lazy { NetworkClientFactory.create(this) }
-    private val scope = CoroutineScope(Dispatchers.Main)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         val tvFlavorInfo = findViewById<TextView>(R.id.tvFlavorInfo)
-        val tvConsole = findViewById<TextView>(R.id.tvConsole)
-        val btnPing = findViewById<Button>(R.id.btnPing)
-        val btnLogin = findViewById<Button>(R.id.btnLogin)
+        val rvCategories = findViewById<RecyclerView>(R.id.rvCategories)
 
-        tvFlavorInfo.text = "Aktywny pakiet: $packageName"
+        tvFlavorInfo.text = "Pakiet: $packageName"
 
-        btnPing.setOnClickListener {
-            tvConsole.text = "Wysyłanie zapytania..."
-            scope.launch {
-                try {
-                    val result = networkClient.pingBackend()
-                    tvConsole.text = "Odpowiedź:\n$result"
-                } catch (e: Exception) {
-                    tvConsole.text = "Błąd: ${e.message}"
-                }
-            }
-        }
+        val categories = listOf(
+            OwaspCategory(
+                code = "M1",
+                title = "Improper Credential Usage",
+                description = "Niewłaściwe użycie i twarde kodowanie poświadczeń, tokenów oraz kluczy API.",
+                status = CategoryStatus.PLANNED
+            ),
+            OwaspCategory(
+                code = "M2",
+                title = "Inadequate Supply Chain Security",
+                description = "Zagrożenia związane z zewnętrznymi zależnościami, bibliotekami i procesem budowania.",
+                status = CategoryStatus.PLANNED
+            ),
+            OwaspCategory(
+                code = "M3",
+                title = "Insecure Authentication/Authorization",
+                description = "Podatności w procesach uwierzytelniania, walidacji tożsamości i autoryzacji.",
+                status = CategoryStatus.PLANNED
+            ),
+            OwaspCategory(
+                code = "M4",
+                title = "Insufficient Input/Output Validation",
+                description = "Brak walidacji danych wejściowych/wyjściowych (np. SQL Injection, WebView, Intent redirection).",
+                status = CategoryStatus.PLANNED
+            ),
+            OwaspCategory(
+                code = "M5",
+                title = "Insecure Communication",
+                description = "Nieszyfrowany ruch HTTP vs HTTPS, walidacja certyfikatów i SSL Pinning w OkHttp.",
+                status = CategoryStatus.READY,
+                destinationActivity = M5CommunicationActivity::class.java
+            ),
+            OwaspCategory(
+                code = "M6",
+                title = "Inadequate Privacy Controls",
+                description = "Naruszenia prywatności użytkownika, nadmiarowe uprawnienia i wycieki danych PII.",
+                status = CategoryStatus.PLANNED
+            ),
+            OwaspCategory(
+                code = "M7",
+                title = "Insufficient Binary Protections",
+                description = "Brak zaciemniania kodu (R8/ProGuard), brak ochrony przed debugowaniem i dekompilacją.",
+                status = CategoryStatus.PLANNED
+            ),
+            OwaspCategory(
+                code = "M8",
+                title = "Security Misconfiguration",
+                description = "Błędne konfiguracje bezpieczeństwa (np. debugowalne manifesty, eksportowane komponenty).",
+                status = CategoryStatus.PLANNED
+            ),
+            OwaspCategory(
+                code = "M9",
+                title = "Insecure Data Storage",
+                description = "Niezabezpieczone przechowywanie danych w SharedPreferences, plikach lub bazach danych.",
+                status = CategoryStatus.PLANNED
+            ),
+            OwaspCategory(
+                code = "M10",
+                title = "Insufficient Cryptography",
+                description = "Użycie słabych algorytmów kryptograficznych, statycznych wektorów IV czy twardych kluczy.",
+                status = CategoryStatus.PLANNED
+            )
+        )
 
-        btnLogin.setOnClickListener {
-            tvConsole.text = "Próba logowania..."
-            scope.launch {
-                try {
-                    val result = networkClient.testLogin("admin", "admin123")
-                    tvConsole.text = "Wynik:\n$result"
-                } catch (e: Exception) {
-                    tvConsole.text = "Błąd: ${e.message}"
-                }
+        rvCategories.layoutManager = LinearLayoutManager(this)
+        rvCategories.adapter = OwaspCategoryAdapter(categories) { category ->
+            if (category.destinationActivity != null) {
+                startActivity(Intent(this, category.destinationActivity))
+            } else {
+                Toast.makeText(
+                    this,
+                    "Moduł ${category.code} jest obecnie w przygotowaniu.",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }

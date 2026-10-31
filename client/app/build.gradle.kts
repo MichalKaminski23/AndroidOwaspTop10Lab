@@ -29,13 +29,13 @@ android {
             dimension = "security"
             applicationIdSuffix = ".vulnerable"
             versionNameSuffix = "-vulnerable"
-            buildConfigField("String", "BASE_URL", "\"http://127.0.0.1:8000\"")
+            buildConfigField("String", "BASE_URL", "\"http://127.0.0.1:8000\"") // M5
         }
         create("secure") {
             dimension = "security"
             applicationIdSuffix = ".secure"
             versionNameSuffix = "-secure"
-            buildConfigField("String", "BASE_URL", "\"https://127.0.0.1:8443\"")
+            buildConfigField("String", "BASE_URL", "\"https://127.0.0.1:8443\"") // M5
         }
     }
 
@@ -58,6 +58,7 @@ android {
     }
 }
 
+// M5
 androidComponents {
     onVariants { variant ->
         if (variant.flavorName == "vulnerable") {
@@ -82,10 +83,11 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
 
-    implementation(libs.okhttp)
+    implementation(libs.okhttp) // M5
     implementation(libs.kotlinx.coroutines.android)
 }
 
+// M5
 tasks.register<Exec>("setupAdbReverseHttp") {
     description = "Sets up ADB reverse port forwarding for HTTP (port 8000)"
     val sdkDirectory = androidComponents.sdkComponents.sdkDirectory.get().asFile
@@ -101,6 +103,7 @@ tasks.register<Exec>("setupAdbReverseHttp") {
     outputs.upToDateWhen { false }
 }
 
+// M5
 tasks.register<Exec>("setupAdbReverseHttps") {
     description =
         "Sets up ADB reverse port forwarding for HTTPS (port 8443) to allow the Android emulator to communicate with the backend server running on the host machine."

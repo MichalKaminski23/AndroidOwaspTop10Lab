@@ -1,4 +1,4 @@
-package pl.polsl.owasplab
+package pl.polsl.owasplab.m5_communication
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
@@ -8,6 +8,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import pl.polsl.owasplab.BuildConfig
+import pl.polsl.owasplab.R
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
@@ -15,6 +17,7 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
+// M5
 object NetworkClientFactory {
     fun create(context: Context): NetworkClient = SecureNetworkClient(context)
 }
