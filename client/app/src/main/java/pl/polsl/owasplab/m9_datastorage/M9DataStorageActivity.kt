@@ -24,6 +24,9 @@ class M9DataStorageActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener {
             finish()
         }
+        findViewById<TextView>(R.id.tvHeaderTitle).text = "M9: Insecure Data Storage"
+        findViewById<TextView>(R.id.tvHeaderSubtitle).text =
+            "Niezabezpieczone vs szyfrowane przechowywanie danych (SharedPreferences & Pliki)."
 
         val etUsername = findViewById<EditText>(R.id.etUsername)
         val etToken = findViewById<EditText>(R.id.etToken)
