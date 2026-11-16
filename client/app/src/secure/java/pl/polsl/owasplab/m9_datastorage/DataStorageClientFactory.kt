@@ -104,8 +104,26 @@ private class SecureDataStorageClient(private val context: Context) : DataStorag
 
     override suspend fun getStorageDump(): StorageDump = withContext(Dispatchers.IO) {
         val prefsFile = File(context.applicationInfo.dataDir, "shared_prefs/$prefsName.xml")
+        val userEntriesCount = securePrefs.all.size
         val prefsContent = if (prefsFile.exists()) {
-            prefsFile.readText(Charsets.UTF_8)
+            val raw = prefsFile.readText(Charsets.UTF_8)
+            if (userEntriesCount == 0) {
+                """
+                $raw
+
+                [STATUS: CZYSTO - Liczba kluczy użytkownika: 0]
+                Informacja: Wszystkie dane użytkownika (login, token) zostały usunięte!
+                Widoczne powyżej wpisy '__keyset__' to wyłącznie wewnętrzne metadane biblioteki Google Tink,
+                niezbędne do dalszego działania szyfratora w Androidzie.
+                """.trimIndent()
+            } else {
+                """
+                $raw
+
+                [STATUS: DANE ZAPISANE - Liczba zaszyfrowanych kluczy użytkownika: $userEntriesCount]
+                Klucze są zaszyfrowane algorytmem AES-256-SIV, a wartości AES-256-GCM (brak jawnego tekstu).
+                """.trimIndent()
+            }
         } else {
             "(Plik $prefsName.xml nie istnieje - brak zapisanych danych w EncryptedSharedPreferences)"
         }

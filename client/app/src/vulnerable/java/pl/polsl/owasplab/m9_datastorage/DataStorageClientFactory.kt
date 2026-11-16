@@ -53,9 +53,26 @@ private class VulnerableDataStorageClient(private val context: Context) : DataSt
     }
 
     override suspend fun getStorageDump(): StorageDump = withContext(Dispatchers.IO) {
+        val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        val userEntriesCount = prefs.all.size
         val prefsFile = File(context.applicationInfo.dataDir, "shared_prefs/$prefsName.xml")
         val prefsContent = if (prefsFile.exists()) {
-            prefsFile.readText(Charsets.UTF_8)
+            val raw = prefsFile.readText(Charsets.UTF_8)
+            if (userEntriesCount == 0) {
+                """
+                $raw
+
+                [STATUS: CZYSTO - Liczba wpisów w SharedPreferences: 0]
+                Plik XML jest pusty (<map />) - dane zostały wyczyszczone.
+                """.trimIndent()
+            } else {
+                """
+                $raw
+
+                [STATUS: DANE ZAPISANE - Liczba wpisów jawnych: $userEntriesCount]
+                PODATNOŚĆ M9: Wszystkie wartości są utrwalone w czystym tekście XML!
+                """.trimIndent()
+            }
         } else {
             "(Plik $prefsName.xml nie istnieje - brak zapisanych danych w SharedPreferences)"
         }

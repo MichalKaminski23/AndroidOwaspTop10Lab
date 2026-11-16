@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- M5 -->
-    <application android:usesCleartextTraffic="true" />
+    <!-- M5: usesCleartextTraffic="true" pozwala na nieszyfrowany ruch HTTP -->
+    <!-- M9: allowBackup="true" pozwala na ekstrakcję danych przez 'adb backup' -->
+    <application
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:usesCleartextTraffic="true" />
 </manifest>
