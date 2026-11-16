@@ -7,7 +7,7 @@ Dokumentacja laboratoryjna i opracowanie badawcze na potrzeby pracy magisterskie
 ## 1. Wprowadzenie teoretyczne i klasyfikacja OWASP
 
 ### 1.1. Definicja i ramy OWASP Mobile Top 10
-Kategoria **M5: Insecure Communication** (według klasyfikacji **OWASP Mobile Top 10 2024**) obejmuje podatności wynikające z przesyłania wrażliwych informacji przez nieszyfrowane kanały transmisyjne (np. czysty protokół HTTP, SMS) lub niepoprawnie skonfigurowane kanały szyfrowane (np. brak weryfikacji certyfikatu TLS/SSL, akceptowanie samopodpisanych certyfikatów bez walidacji, przestarzałe protokoły TLS 1.0/1.1, podatne szyfry).
+Kategoria **M5: Insecure Communication** (według klasyfikacji **OWASP Mobile Top 10 2024**) obejmuje podatności wynikające z przesyłania wrażliwych informacji przez nieszyfrowane kanały transmisyjne (np. czysty protokół HTTP, SMS) lub niepoprawnie skonfigurowane kanały szyfrowane (np. brak weryfikacji certyfikatu TLS/SSL, akceptowanie samopodpisanych certyfikatów bez walidacji, przestarzałe protokoły TLS 1.0/1.1, podatne zestawy szyfrów).
 
 W standardzie **OWASP MASVS (Mobile Application Security Verification Standard)** wymagania dotyczące tego obszaru zostały zdefiniowane w domenie **MASVS-NETWORK**:
 - **MASVS-NETWORK-1:** Aplikacja szyfruje całą komunikację sieciową za pomocą protokołu TLS przy użyciu bezpiecznych parametrów (brak ruchu Cleartext).
@@ -20,7 +20,7 @@ Niezabezpieczona komunikacja sieciowa naraża użytkowników aplikacji na ataki 
 3. **Fałszowanie odpowiedzi DNS (DNS Spoofing):** Przekierowanie ruchu aplikacji mobilnej na serwer kontrolowany przez atakującego.
 4. **Instalacja złośliwego urzędu certyfikacji (Rogue CA):** W przypadku braku mechanizmu *Certificate Pinning*, atakujący, który skłoni użytkownika do zainstalowania profilu z certyfikatem root CA (lub kontroluje urządzenie w korporacyjnym środowisku MDM), może w locie deszyfrować i modyfikować ruch HTTPS.
 
-Konsekwencją udanego ataku jest kradzież poświadczeń uwierzytelniających (login, hasło), tokenów sesyjnych (JWT, OAuth Bearer tokens), danych osobowych (PII) oraz możliwość manipulacji treścią zapytań i odpowiedzi (np. zmiana kwoty przelewu w API).
+Konsekwencją udanego ataku jest kradzież poświadczeń uwierzytelniających (login, hasło), tokenów sesyjnych (JWT, OAuth Bearer tokens), danych osobowych (PII) oraz możliwość manipulacji treścią zapytań i odpowiedzi (np. zmiana kwoty przelewu w API, wstrzykiwanie ról uprawnień).
 
 ---
 
@@ -63,7 +63,9 @@ Wariant podatny symuluje aplikację, w której zignorowano wymogi bezpieczeństw
 - **Konfiguracja manifestu (`app/src/vulnerable/AndroidManifest.xml`):**
   ```xml
   <!-- M5 -->
-  <application android:usesCleartextTraffic="true" />
+  <application
+      android:allowBackup="true"
+      android:usesCleartextTraffic="true" />
   ```
   Flaga `android:usesCleartextTraffic="true"` wyłącza wbudowaną w Androida (od wersji 9 / API 28) blokadę przesyłania danych czystym tekstem.
 - **Konfiguracja bazowego adresu URL (`build.gradle.kts`):**
@@ -76,14 +78,6 @@ Wariant podatny symuluje aplikację, w której zignorowano wymogi bezpieczeństw
   }
   ```
 - **Implementacja klienta sieciowego (`VulnerableNetworkClient`):**
-  ```kotlin
-  // M5
-  private class VulnerableNetworkClient : NetworkClient {
-      private val client = OkHttpClient.Builder().build()
-      private val baseUrl = BuildConfig.BASE_URL
-      ...
-  }
-  ```
   Aplikacja wysyła zapytania `POST /api/auth/login` z nagłówkiem `Content-Type: application/json` zawierającym login i hasło w postaci jawnego tekstu przez nieszyfrowany protokół HTTP.
 
 ### 2.2. Wariant bezpieczny (`secure`)
@@ -91,7 +85,10 @@ Wariant bezpieczny realizuje podejście **Defense in Depth** (obrona w głąb):
 - **Blokada ruchu jawnego (`app/src/secure/AndroidManifest.xml`):**
   ```xml
   <!-- M5 -->
-  <application android:usesCleartextTraffic="false" />
+  <application
+      android:allowBackup="false"
+      android:usesCleartextTraffic="false"
+      tools:replace="android:allowBackup" />
   ```
   Wymusza, aby system operacyjny Android blokował na poziomie stosu sieciowego dowolne próby wysłania żądania HTTP.
 - **Konfiguracja Network Security Config (`network_security_config.xml`):**
@@ -145,12 +142,10 @@ Mechanizm ten realizuje dwa scenariusze laboratoryjne:
 
 ## 3. Wykorzystane narzędzia badawcze i ich rola
 
-W testach bezpieczeństwa i analizie protokołów wykorzystano następujące narzędzia:
-
 | Narzędzie | Wersja / Typ | Zastosowanie w badaniu |
 | :--- | :--- | :--- |
 | **Wireshark** | Pasywny sniffer pakietów | Przechwytywanie niskopoziomowego ruchu sieciowego na interfejsie pętli zwrotnej (*Npcap Loopback Adapter*). Analiza surowych ramek TCP, nagłówków HTTP oraz pakietów TLS Handshake. |
-| **Burp Suite Community** | Intercepting HTTP Proxy | Aktywne przechwytywanie, inspekcja i modyfikacja zapytań HTTP/HTTPS w locie. Testowanie skuteczności weryfikacji certyfikatów i reakcji na podmianę certyfikatu (atak MitM). |
+| **Burp Suite Community** | Intercepting HTTP Proxy | Aktywne przechwytywanie, inspekcja i modyfikacja zapytań HTTP/HTTPS w locie (**Intercept: Request / Response Tampering**). Testowanie reakcji klienta i backendu na manipulację danymi. |
 | **ADB (Android Debug Bridge)** | Narzędzie diagnostyczne | Zarządzanie przekierowaniem portów (`adb reverse`), instalacja pakietów APK oraz inspekcja logów systemowych (`logcat`). |
 | **Docker Engine** | Wirtualizacja kontenerowa | Izolowane środowisko uruchomieniowe backendu API dla wariantu HTTP i HTTPS. |
 
@@ -180,7 +175,7 @@ W testach bezpieczeństwa i analizie protokołów wykorzystano następujące nar
    cd C:\Users\Michal\AndroidOwaspTop10Lab\client
    .\gradlew.bat installVulnerableDebug
    ```
-2. Skrypt Gradle automatycznie wykonuje przekierowanie portów:
+2. Skrypt Gradle lub polecenie manualne wykonuje przekierowanie portów:
    ```powershell
    adb reverse tcp:8000 tcp:8000
    ```
@@ -201,16 +196,89 @@ W testach bezpieczeństwa i analizie protokołów wykorzystano następujące nar
 7. W Wiresharku zaobserwuj przechwycony pakiet z metodą `POST /api/auth/login`.
 8. Kliknij na pakiecie prawym przyciskiem myszy i wybierz **Follow -> TCP Stream**.
 
-### Krok 4: Scenariusz B – Aktywny atak Man-in-the-Middle w Burp Suite
+### Krok 4: Scenariusz B – Aktywny atak Man-in-the-Middle i przechwytywanie w Burp Suite
 1. Uruchom **Burp Suite** i upewnij się, że proxy nasłuchuje na `127.0.0.1:8080` (lub na wszystkich interfejsach: `All interfaces`).
 2. W emulatorze Androida ustaw proxy:
-   - W ustawieniach emulatora (ikona trzech kropek w pasku bocznym emulatora) -> **Settings** -> **Proxy** -> wybierz **Manual proxy configuration**.
+   - W ustawieniach emulatora (ikona trzech kropek w pasku bocznym) -> **Settings** -> **Proxy** -> wybierz **Manual proxy configuration**.
    - Adres hosta: `10.0.2.2` (specjalny alias wskazujący na maszynę hosta z wnętrza emulatora).
    - Port: `8080`.
-3. Wyślij zapytanie logowania z aplikacji i zaobserwuj żądanie w zakładce **Proxy -> HTTP history** w Burp Suite.
-4. Zmodyfikuj dane w locie przed przekazaniem do serwera (tampering).
+3. Przejdź do zakładki **Proxy -> HTTP history** w Burp Suite, aby obserwować zarejestrowane transakcje HTTP/HTTPS.
 
-### Krok 5: Scenariusz C – Test wariantu bezpiecznego (`secure`)
+---
+
+### Krok 5: Scenariusz C – Wykorzystanie funkcji Burp Suite "Intercept" do modyfikacji ruchu w locie (Tampering)
+
+Funkcja **Intercept** w narzędziu Burp Suite to podstawowe narzędzie badawcze pentestera aplikacji mobilnych. Pozwala zatrzymać dowolny pakiet sieciowy w locie (zarówno wychodzący od klienta, jak i wracający z serwera), dokonać jego inspekcji, zmodyfikować dowolną część i dopiero wtedy przekazać dalej.
+
+```
+[ Aplikacja Android ]
+         │
+         │  1. POST /login {"username":"student", "role":"user"}
+         ▼
+[ BURP SUITE: Intercept is ON ]  <--- Badacz edytuje payload: "role":"admin"
+         │
+         │  2. Przekazanie (Forward) zmodyfikowanego żądania
+         ▼
+[ Serwer API (Backend) ]
+         │
+         │  3. Odpowiedź serwera: 401 Unauthorized
+         ▼
+[ BURP SUITE: Do Intercept -> Response ]  <--- Badacz zmienia: 200 OK, "auth": true
+         │
+         │  4. Przekazanie (Forward) sfałszowanej odpowiedzi
+         ▼
+[ Aplikacja Android ]  <--- Aplikacja uważa, że użytkownik jest administratorem!
+```
+
+#### 5.1. Modyfikacja żądania w locie (Request Tampering)
+1. W Burp Suite przejdź do zakładki **Proxy -> Intercept** i włącz przycisk **Intercept is on**.
+2. W aplikacji mobilnej w formularzu wpisz:
+   - **Użytkownik:** `jan_kowalski`
+   - **Hasło:** `Haslo123`
+3. Kliknij przycisk **Zaloguj (/login)**.
+4. Zauważ, że interfejs aplikacji zawiesza się na ikonie ładowania (oczekuje na odpowiedź sieciową).
+5. W oknie Burp Suite pojawi się przechwycone żądanie `POST /api/v1/auth/login`:
+   ```http
+   POST /api/v1/auth/login HTTP/1.1
+   Host: 127.0.0.1:8000
+   Content-Type: application/json
+   Content-Length: 46
+
+   {"username":"jan_kowalski","password":"Haslo123"}
+   ```
+6. **Modyfikacja danych (Atak):**
+   - Zmień wartość `username` na inne konto (np. `admin`), lub
+   - Zmodyfikuj hasło, lub
+   - Dopisz dodatkowe parametry w obiekcie JSON, np. `,"role":"superuser"`.
+7. Kliknij przycisk **Forward** w Burp Suite.
+8. Serwer przetwarza żądanie z danymi sfałszowanymi w locie przez badacza, a nie z danymi wpisanymi przez użytkownika w formularzu Androida!
+
+#### 5.2. Modyfikacja odpowiedzi serwera w locie (Response Tampering)
+Modyfikacja odpowiedzi pozwala sprawdzić, czy aplikacja mobilna bezkrytycznie ufa danym zwróconym przez backend:
+1. Włącz **Intercept is on** w Burp Suite.
+2. W aplikacji kliknij **Zaloguj** wpisując **błędne hasło** (`bledne_haslo_999`).
+3. Gdy żądanie zatrzyma się w Burp Suite, kliknij na nim prawym przyciskiem myszy i wybierz:
+   **Do intercept -> Response to this request**.
+4. Kliknij **Forward** (żądanie trafia do backendu).
+5. Backend generuje negatywną odpowiedź (np. `HTTP/1.1 401 Unauthorized` z treścią `{"detail":"Invalid credentials"}`).
+6. Pakiet odpowiedzi zatrzymuje się w oknie Burp Suite przed dotarciem do telefonu!
+7. **Fałszowanie odpowiedzi (Atak):**
+   - Zmień nagłówek z `HTTP/1.1 401 Unauthorized` na `HTTP/1.1 200 OK`.
+   - Zmień ciało odpowiedzi z błędu na prawidłowy obiekt sukcesu:
+     ```json
+     {"access_token":"sfałszowany_token_jwt","token_type":"bearer","user":{"id":1,"username":"admin","role":"admin"}}
+     ```
+8. Kliknij **Forward**.
+9. **Obserwacja w aplikacji Android:** Aplikacja parsuje odpowiedź i traktuje logowanie jako w pełni udane (bypassing client-side authentication check), prezentując widok zalogowanego użytkownika lub komunikat o sukcesie.
+
+#### 5.3. Odrzucanie pakietów (Drop) i testy odporności aplikacji
+Przycisk **Drop** w oknie Intercept powoduje natychmiastowe porzucenie połączenia TCP bez wysyłania odpowiedzi. Pozwala to badać:
+- Czy aplikacja obsługuje wyjątki `SocketTimeoutException` i `IOException` bez awaryjnego zamykania procesu (brak crashu / ANR).
+- Czy w przypadku zerwania połączenia stan sesji w pamięci urządzenia nie ulega uszkodzeniu.
+
+---
+
+### Krok 6: Scenariusz D – Test wariantu bezpiecznego (`secure`)
 1. Zatrzymaj kontener HTTP i uruchom kontener HTTPS:
    ```powershell
    docker stop owasp-mobile-lab-server-http
@@ -269,7 +337,7 @@ W wariancie `secure` analiza strumienia TCP w Wiresharku wykazuje:
    ```text
    Encrypted Application Data: 17030300a5... (ciąg nieczytelnych bajtów)
    ```
-3. Próba wykonania ataku MitM przez Burp Suite bez zainstalowanego i zaufanego certyfikatu kończy się natychmiastowym zerwaniem połączenia przez aplikację z błędem `SSLHandshakeException` / `CertificatePinnerException`.
+3. Próba wykonania ataku MitM przez Burp Suite bez zainstalowanego i zaufanego certyfikatu (lub z aktywnym Certificate Pinning) kończy się natychmiastowym zerwaniem połączenia przez aplikację z błędem `SSLHandshakeException` / `CertificatePinnerException`.
 
 ### 5.3. Tabela porównawcza wariantów
 
@@ -280,6 +348,7 @@ W wariancie `secure` analiza strumienia TCP w Wiresharku wykazuje:
 | **Network Security Config** | Brak lub zezwalający | Aktywny, restrykcyjny | MASVS-NETWORK-1 |
 | **Odporność na podsłuch Wireshark** | **Brak** (dane w czystym tekście) | **Pełna** (szyfrogram TLS) | MASVS-NETWORK-1 |
 | **Odporność na atak MitM (Burp Suite)** | **Brak** (przechwycenie 100%) | **Wysoka** (weryfikacja certyfikatu + Pinning) | MASVS-NETWORK-2 |
+| **Odporność na modyfikację w locie (Intercept)** | **Brak** (dowolna modyfikacja JSON) | **Wysoka** (zablokowany tunel MitM przy Pinningu) | MASVS-NETWORK-2 |
 | **Ekspozycja poświadczeń i tokenów** | Krytyczna | Brak | MASVS-NETWORK-1 |
 
 ### 5.4. Kluczowe rozróżnienie badawcze: Wireshark vs Burp Suite
@@ -299,10 +368,11 @@ Odpowiedź wynika z fundamentalnie różnej roli obu narzędzi:
 
 ---
 
-## 6. Środki zaradcze i dobre praktyki programistyczne (Remediation)
+## 6. Środki zaradcze po stronie klienta i backendu (Remediation & Defense in Depth)
 
-W celu zabezpieczenia aplikacji Android przed zagrożeniami z kategorii M5 należy wdrożyć następujące zasady:
+Kompleksowe bezpieczeństwo komunikacji mobilnej wymaga podejścia wielowarstwowego. Nawet najlepsza konfiguracja klienta Android nie zastąpi rygorystycznej walidacji po stronie serwera API.
 
+### 6.1. Środki zaradcze w aplikacji Android (Mobile Client)
 1. **Bezwzględne wyłączenie ruchu jawnego w `AndroidManifest.xml`:**
    ```xml
    <application
@@ -327,8 +397,63 @@ W celu zabezpieczenia aplikacji Android przed zagrożeniami z kategorii M5 nale�
 
 ---
 
+### 6.2. Zabezpieczenia po stronie backendu przeciw manipulacji w locie (Server-Side Tampering Defenses)
+
+Gdy atakujący dysponuje zrootowanym urządzeniem i narzędziami instrumentacji dynamicznej (np. **Frida**, **Xposed**), może łatwo ominąć *Certificate Pinning* w pamięci procesu aplikacji Android i uruchomić inspekcję w Burp Suite. W takiej sytuacji cała odpowiedzialność za integralność danych spoczywa na **serwerze API**.
+
+Stosuje się wówczas następujące zaawansowane mechanizmy backendowe:
+
+#### A. Podpisywanie zapytań (HMAC Request Signing)
+Aby zapobiec modyfikacji parametrów żądania w Burp Suite (Request Tampering), aplikacja i serwer mogą implementować podpis kryptograficzny:
+1. Klient generuje sygnaturę HMAC-SHA256 z kanonicznej postaci żądania:
+   $$\text{Signature} = \text{HMAC-SHA256}(\text{Key}, \text{HTTP\_METHOD} \parallel \text{PATH} \parallel \text{TIMESTAMP} \parallel \text{NONCE} \parallel \text{BODY})$$
+2. Klient przesyła w nagłówkach:
+   - `X-Signature`: obliczony skrót HMAC
+   - `X-Timestamp`: znacznik czasu UNIX (np. `1716982400`)
+   - `X-Nonce`: unikalny identyfikator losowy (UUID)
+3. Serwer API przelicza sygnaturę na podstawie odebranej treści żądania.
+4. **Wpływ na atak w Burp Suite:** Jeśli badacz w oknie Intercept zmieni chociażby jeden znak w treści JSON (np. `"role":"admin"`), wyliczony przez serwer skrót nie będzie zgadzał się z nagłówkiem `X-Signature`, a serwer natychmiast odrzuci żądanie z kodem `403 Forbidden`.
+
+#### B. Ochrona przed atakami powtórzeniowymi (Replay Attack Protection)
+Przechwycone w Burp żądanie może zostać wysłane wielokrotnie (funkcja *Repeater*). Backend zabezpiecza się przed tym poprzez:
+1. **Weryfikację okna czasowego (Timestamp Window):** Odrzucanie zapytań starszych niż np. 60–300 sekund ($|T_{server} - T_{request}| > \Delta$).
+2. **Magazyn Nonce (Idempotency Cache w Redis):** Każde żądanie posiada unikalny identyfikator nonce. Serwer zapisuje zużyte identyfikatory na czas trwania okna czasowego. Ponowne przesłanie tego samego żądania jest natychmiast blokowane.
+
+#### C. Zasada Zerowego Zaufania do Klienta (Zero Trust Client & Server-Side Authorization)
+Fundamentalna zasada inżynierii bezpieczeństwa: **Klient mobilny to środowisko wrogie i całkowicie kontrolowane przez użytkownika**.
+- **Nigdy nie ufaj uprawnieniom przesłanym w ciele żądania:** Klient nie może przesyłać flag takich jak `isAdmin: true`, `role: "moderator"` czy `price: 0.00`.
+- **Wszystkie reguły biznesowe i uprawnienia muszą być autorytatywnie weryfikowane na serwerze:** Rola użytkownika musi być odczytywana z bazy danych lub kryptograficznie zweryfikowanego tokenu JWT podpisanego kluczem prywatnym serwera (algorytm RS256 lub HS256).
+- Modyfikacja odpowiedzi w Burpie (Response Tampering) oszuka jedynie lokalny interfejs graficzny aplikacji, lecz kolejne zapytanie o chroniony zasób i tak zostanie zablokowane przez backend.
+
+#### D. Dwustronne uwierzytelnianie TLS (Mutual TLS / mTLS)
+W tradycyjnym TLS tylko serwer przedstawia certyfikat. W rozwiązaniach o wysokim reżimie bezpieczeństwa (bankowość, systemy militarne) stosuje się **mTLS**:
+- Podczas nawiązywania połączenia serwer żąda certyfikatu od aplikacji mobilnej (`CertificateRequest`).
+- Aplikacja przedstawia certyfikat klienta, którego klucz prywatny wygenerowano bezpośrednio w sprzętowym module bezpieczeństwa urządzenia (**Android Keystore / StrongBox Keymaster**).
+- Burp Suite nie posiada klucza prywatnego klienta, dlatego nie jest w stanie podszyć się pod aplikację i nawiązać połączenia z backendem.
+
+#### E. Atestacja integralności urządzenia (Google Play Integrity API)
+Zanim backend zaakceptuje żądanie autoryzacji, aplikacja pobiera z systemu Android kryptograficzny token atestacji z Google Play Services. Backend weryfikuje token w chmurze Google, potwierdzając:
+- Czy pakiet APK pochodzi z oficjalnego sklepu Google Play (brak modyfikacji kodu / repackingu).
+- Czy urządzenie spełnia kryteria integralności CTS (brak roota, brak odblokowanego bootloadera, brak emulatora).
+
+---
+
+### 6.3. Czy zaawansowane mechanizmy backendowe powinny być zaimplementowane w niniejszym laboratorium?
+
+W kontekście pracy magisterskiej dotyczącej **OWASP Mobile Top 10** pojawia się pytanie o zakres implementacji powyższych mechanizmów w kodzie serwera FastAPI:
+
+1. **Zakres tematyczny pracy magisterskiej:**
+   Praca koncentruje się na **bezpieczeństwie platformy Android (OWASP Mobile)**, a nie na bezpieczeństwie usług webowych (OWASP API Security). Celem laboratorium jest demonstracja mechanizmów systemowych Androida: konfiguracji manifestu, `networkSecurityConfig`, zachowania biblioteki OkHttp, transparentności certyfikatów i Certificate Pinningu.
+2. **Wartość dydaktyczna i badawcza:**
+   Wprowadzenie rygorystycznego podpisywania HMAC lub mTLS na backendzie w środowisku demonstracyjnym uniemożliwiłoby studentom i badaczom proste korzystanie z Burp Suite do nauki inspekcji protokołów HTTP/HTTPS.
+3. **Prawidłowe podejście metodyczne:**
+   W kodzie laboratoryjnym backend pozostaje prosty i przejrzysty (dostępny w celach edukacyjnych), natomiast w części teoretycznej i badawczej pracy magisterskiej należy szczegółowo omówić architekturę *Zero Trust Client* oraz mechanizmy HMAC, mTLS i Play Integrity jako docelowe rozwinięcie systemu produkcyjnego.
+
+---
+
 ## 7. Wnioski do pracy magisterskiej
 
 1. **Rola platformy Android:** Od wersji Android 9.0 (API 28) system domyślnie blokuje ruch HTTP. Podatności typu M5 najczęściej powstają na skutek świadomego, lecz błędnego działania programistów, którzy dodają atrybut `android:usesCleartextTraffic="true"` w celu "ułatwienia sobie prac deweloperskich" i zapominają go usunąć przed wydaniem produkcyjnym.
 2. **Złudne poczucie bezpieczeństwa samego HTTPS:** Wdrożenie protokołu HTTPS jest warunkiem koniecznym, ale niewystarczającym. Bez mechanizmu przypinania certyfikatów (*Certificate Pinning*) aplikacja wciąż pozostaje podatna na atak MitM na zrootowanych urządzeniach lub w sieciach korporacyjnych korzystających z inspekcji SSL przez własne certyfikaty CA.
-3. **Praktyczny aspekt badawczy:** Połączenie narzędzia Wireshark (analiza warstwy 4 i 7 modelu OSI) oraz Burp Suite (analiza proxy poziomu aplikacji) pozwala kompleksowo zademonstrować różnice pomiędzy transmisją podatną a bezpieczną, dostarczając twardych, powtarzalnych dowodów w badaniach naukowych.
+3. **Funkcja Intercept jako dowód wrogiego środowiska wykonawczego:** Możliwość zatrzymania i dowolnej modyfikacji żądań i odpowiedzi w Burp Suite jednoznacznie dowodzi prawdziwości paradygmatu *"Never Trust the Client"*. Bezpieczeństwo aplikacji mobilnej nie może opierać się wyłącznie na walidacji po stronie interfejsu użytkownika w kodzie Kotlin/Java.
+4. **Praktyczny aspekt badawczy:** Połączenie narzędzia Wireshark (analiza warstwy 4 i 7 modelu OSI) oraz Burp Suite (analiza proxy poziomu aplikacji z funkcją Intercept) pozwala kompleksowo zademonstrować różnice pomiędzy transmisją podatną a bezpieczną, dostarczając twardych, powtarzalnych dowodów w badaniach naukowych.
