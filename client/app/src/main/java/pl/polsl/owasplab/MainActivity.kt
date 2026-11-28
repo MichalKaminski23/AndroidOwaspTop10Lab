@@ -21,7 +21,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        binding.tvFlavorInfo.text = "Pakiet: $packageName (${BuildConfig.FLAVOR.uppercase()})"
+        binding.tvFlavorInfo.text = "Pakiet: ${BuildConfig.FLAVOR.uppercase()}"
 
         val categories = listOf(
             OwaspCategory(

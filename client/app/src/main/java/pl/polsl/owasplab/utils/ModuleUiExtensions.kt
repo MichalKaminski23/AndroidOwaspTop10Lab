@@ -8,6 +8,7 @@ import androidx.core.graphics.toColorInt
 import pl.polsl.owasplab.BuildConfig
 import pl.polsl.owasplab.databinding.LayoutModuleHeaderBinding
 
+@Suppress("KotlinConstantConditions")
 fun Activity.setupModuleHeader(
     header: LayoutModuleHeaderBinding,
     title: String,

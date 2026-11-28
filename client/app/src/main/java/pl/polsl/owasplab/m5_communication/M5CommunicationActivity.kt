@@ -102,8 +102,10 @@ class M5CommunicationActivity : AppCompatActivity() {
 
         binding.btnAccount.setOnClickListener {
             hideKeyboard()
-            val tokenInfo = if (lastAuthToken.isBlank()) "(brak tokenu – oczekiwane HTTP 401)" else "Bearer $lastAuthToken"
-            console.text = "Wysyłanie zapytania GET /api/user/account...\nNagłówek Authorization: $tokenInfo"
+            val tokenInfo =
+                if (lastAuthToken.isBlank()) "(brak tokenu – oczekiwane HTTP 401)" else "Bearer $lastAuthToken"
+            console.text =
+                "Wysyłanie zapytania GET /api/user/account...\nNagłówek Authorization: $tokenInfo"
             lifecycleScope.launch {
                 try {
                     val result = networkClient.fetchAccount(lastAuthToken)

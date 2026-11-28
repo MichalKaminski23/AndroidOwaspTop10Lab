@@ -109,7 +109,8 @@ class M9DataStorageActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 try {
                     dataStorageClient.clearData()
-                    console.text = "[SUKCES] Wyczyszczono SharedPreferences oraz usunięto plik z katalogu filesDir."
+                    console.text =
+                        "[SUKCES] Wyczyszczono SharedPreferences oraz usunięto plik z katalogu filesDir."
                 } catch (e: Exception) {
                     console.text = "Błąd czyszczenia: ${e.message}"
                 }

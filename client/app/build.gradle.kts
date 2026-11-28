@@ -8,14 +8,16 @@ android {
         version = release(37)
     }
 
+    lint {
+        disable += listOf("HardcodedText", "SetTextI18n", "NestedWeights")
+    }
+
     defaultConfig {
         applicationId = "pl.polsl.owasplab"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures {
@@ -78,9 +80,6 @@ dependencies {
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
 
     implementation(libs.okhttp) // M5
     implementation(libs.kotlinx.coroutines.android)
@@ -96,6 +95,7 @@ fun resolveAdbExecutable(): String {
     return File(sdkDirectory, "platform-tools/$adbFileName").absolutePath
 }
 
+// M5
 tasks.register<Exec>("setupAdbReverseHttp") {
     description = "Sets up ADB reverse port forwarding for HTTP (port 8000)"
     commandLine(resolveAdbExecutable(), "reverse", "tcp:8000", "tcp:8000")

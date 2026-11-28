@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- M5: wariant bezpieczny blokuje cleartext; user CA tylko w debug-overrides (Opcja A) -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
     <debug-overrides>
