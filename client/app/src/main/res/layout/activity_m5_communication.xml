@@ -7,7 +7,9 @@
     android:background="#F5F5F7"
     android:orientation="vertical">
 
-    <include layout="@layout/layout_module_header" />
+    <include
+        android:id="@+id/header"
+        layout="@layout/layout_module_header" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -60,6 +62,16 @@
                     android:text="admin123"
                     android:textSize="14sp" />
 
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchPinning"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:checked="true"
+                    android:text="Certificate Pinning (blokuje Burp Suite)"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -85,10 +97,20 @@
                         android:text="Zaloguj (/login)"
                         app:cornerRadius="8dp" />
                 </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAccount"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Pobierz dane konta (/account)"
+                    app:cornerRadius="8dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <include
+            android:id="@+id/consoleCard"
             layout="@layout/layout_console_card"
             android:layout_width="match_parent"
             android:layout_height="0dp"

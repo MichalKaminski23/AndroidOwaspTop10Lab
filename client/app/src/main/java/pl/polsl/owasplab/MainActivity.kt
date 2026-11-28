@@ -2,11 +2,10 @@ package pl.polsl.owasplab
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
+import pl.polsl.owasplab.databinding.ActivityMainBinding
 import pl.polsl.owasplab.m5_communication.M5CommunicationActivity
 import pl.polsl.owasplab.m9_datastorage.M9DataStorageActivity
 import pl.polsl.owasplab.utils.CategoryStatus
@@ -15,14 +14,14 @@ import pl.polsl.owasplab.utils.OwaspCategoryAdapter
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var binding: ActivityMainBinding
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
-        val tvFlavorInfo = findViewById<TextView>(R.id.tvFlavorInfo)
-        val rvCategories = findViewById<RecyclerView>(R.id.rvCategories)
-
-        tvFlavorInfo.text = "Pakiet: $packageName"
+        binding.tvFlavorInfo.text = "Pakiet: $packageName (${BuildConfig.FLAVOR.uppercase()})"
 
         val categories = listOf(
             OwaspCategory(
@@ -89,8 +88,8 @@ class MainActivity : AppCompatActivity() {
             )
         )
 
-        rvCategories.layoutManager = LinearLayoutManager(this)
-        rvCategories.adapter = OwaspCategoryAdapter(categories) { category ->
+        binding.rvCategories.layoutManager = LinearLayoutManager(this)
+        binding.rvCategories.adapter = OwaspCategoryAdapter(categories) { category ->
             if (category.destinationActivity != null) {
                 startActivity(Intent(this, category.destinationActivity))
             } else {

@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- M5 -->
+<!-- M5: wariant bezpieczny blokuje cleartext; user CA tylko w debug-overrides (Opcja A) -->
 <network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
     <debug-overrides>
         <trust-anchors>
             <certificates src="user" />
             <certificates src="system" />
         </trust-anchors>
     </debug-overrides>
-    <domain-config cleartextTrafficPermitted="true">
+    <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="false">127.0.0.1</domain>
         <domain includeSubdomains="false">localhost</domain>
         <trust-anchors>
             <certificates src="@raw/server_cert" />
             <certificates src="system" />
-            <certificates src="user" />
         </trust-anchors>
     </domain-config>
 </network-security-config>

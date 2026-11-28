@@ -1,50 +1,61 @@
 package pl.polsl.owasplab.m5_communication
 
 import android.os.Bundle
-import android.widget.Button
-import android.widget.EditText
-import android.widget.ImageButton
-import android.widget.TextView
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
-import pl.polsl.owasplab.R
+import org.json.JSONObject
+import pl.polsl.owasplab.databinding.ActivityM5CommunicationBinding
+import pl.polsl.owasplab.utils.hideKeyboard
+import pl.polsl.owasplab.utils.setupModuleHeader
 
 // M5
 class M5CommunicationActivity : AppCompatActivity() {
 
+    private lateinit var binding: ActivityM5CommunicationBinding
     private val networkClient by lazy { NetworkClientFactory.create(this) }
-    private val scope = CoroutineScope(Dispatchers.Main)
+    private var lastAuthToken: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_m5_communication)
+        binding = ActivityM5CommunicationBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
-        findViewById<ImageButton>(R.id.btnBack).setOnClickListener {
-            finish()
+        setupModuleHeader(
+            header = binding.header,
+            title = "M5: Insecure Communication",
+            subtitle = "Test komunikacji HTTP vs HTTPS z SSL Pinningiem i inspekcją w Burp Suite i Wireshark."
+        )
+
+        val console = binding.consoleCard.tvConsole
+
+        if (networkClient.supportsPinningControl) {
+            binding.switchPinning.visibility = View.VISIBLE
+            binding.switchPinning.isChecked = networkClient.isPinningEnabled
+            binding.switchPinning.setOnCheckedChangeListener { _, isChecked ->
+                networkClient.isPinningEnabled = isChecked
+                console.text = if (isChecked) {
+                    "[TRYB] Certificate Pinning WŁĄCZONY – połączenie ufa wyłącznie przypiętemu certyfikatowi serwera (Burp Suite zablokowany)."
+                } else {
+                    "[TRYB] Certificate Pinning WYŁĄCZONY – w buildzie debug aplikacja respektuje debug-overrides (możliwa inspekcja HTTPS w Burp Suite)."
+                }
+            }
         }
-        findViewById<TextView>(R.id.tvHeaderTitle).text = "M5: Insecure Communication"
-        findViewById<TextView>(R.id.tvHeaderSubtitle).text =
-            "Test komunikacji HTTP vs HTTPS z SSL Pinningiem i inspekcją w Burp Suite i Wireshark."
 
-        val etUsername = findViewById<EditText>(R.id.etUsername)
-        val etPassword = findViewById<EditText>(R.id.etPassword)
-        val tvConsole = findViewById<TextView>(R.id.tvConsole)
-        val btnPing = findViewById<Button>(R.id.btnPing)
-        val btnLogin = findViewById<Button>(R.id.btnLogin)
-
-        btnPing.setOnClickListener {
-            tvConsole.text = "Wysyłanie zapytania (/api/health)..."
-            scope.launch {
+        binding.btnPing.setOnClickListener {
+            hideKeyboard()
+            console.text = "Wysyłanie zapytania (/api/health)..."
+            lifecycleScope.launch {
                 try {
                     val result = networkClient.pingBackend()
-                    tvConsole.text = """
-                        [SUKCES] Odpowiedź z serwera:
-                        $result
+                    val label = if (result.isSuccessful) "SUKCES" else "BŁĄD SERWERA"
+                    console.text = """
+                        [$label (HTTP ${result.code})] Odpowiedź z serwera:
+                        ${result.body}
                     """.trimIndent()
                 } catch (e: Exception) {
-                    tvConsole.text = """
+                    console.text = """
                         [BŁĄD POŁĄCZENIA]
                         ${e.javaClass.simpleName}: ${e.message}
                     """.trimIndent()
@@ -52,25 +63,58 @@ class M5CommunicationActivity : AppCompatActivity() {
             }
         }
 
-        btnLogin.setOnClickListener {
-            val user = etUsername.text.toString().trim()
-            val pass = etPassword.text.toString()
+        binding.btnLogin.setOnClickListener {
+            hideKeyboard()
+            val user = binding.etUsername.text.toString().trim()
+            val pass = binding.etPassword.text.toString()
 
-            tvConsole.text = "Wysyłanie zapytania logowania dla '$user'..."
-            scope.launch {
+            console.text = "Wysyłanie zapytania logowania dla '$user'..."
+            lifecycleScope.launch {
                 try {
                     val result = networkClient.testLogin(user, pass)
-                    tvConsole.text = """
-                        [SUKCES] Wynik logowania:
-                        $result
+                    if (result.isSuccessful) {
+                        lastAuthToken = runCatching {
+                            JSONObject(result.body).optString("token", "")
+                        }.getOrDefault("")
 
-                        Wskazówka:
-                        - W wariancie vulnerable: zobacz w Wiresharku / Burpie login '$user' i hasło '$pass' wysłane jawnym tekstem!
-                        - W wariancie secure: transmisja jest zaszyfrowana TLS i chroniona certyfikatem.
+                        console.text = """
+                            [SUKCES (HTTP ${result.code})] Wynik logowania:
+                            ${result.body}
+
+                            Token zapisany w sesji – możesz teraz kliknąć 'Pobierz dane konta (/account)', aby przetestować przesyłanie nagłówka Authorization: Bearer.
+                        """.trimIndent()
+                    } else {
+                        lastAuthToken = ""
+                        console.text = """
+                            [ODMOWA / BŁĄD (HTTP ${result.code})] Odpowiedź serwera:
+                            ${result.body}
+                        """.trimIndent()
+                    }
+                } catch (e: Exception) {
+                    lastAuthToken = ""
+                    console.text = """
+                        [BŁĄD LOGOWANIA / TLS]
+                        ${e.javaClass.simpleName}: ${e.message}
+                    """.trimIndent()
+                }
+            }
+        }
+
+        binding.btnAccount.setOnClickListener {
+            hideKeyboard()
+            val tokenInfo = if (lastAuthToken.isBlank()) "(brak tokenu – oczekiwane HTTP 401)" else "Bearer $lastAuthToken"
+            console.text = "Wysyłanie zapytania GET /api/user/account...\nNagłówek Authorization: $tokenInfo"
+            lifecycleScope.launch {
+                try {
+                    val result = networkClient.fetchAccount(lastAuthToken)
+                    val label = if (result.isSuccessful) "SUKCES" else "ODMOWA / BŁĄD"
+                    console.text = """
+                        [$label (HTTP ${result.code})] Dane konta:
+                        ${result.body}
                     """.trimIndent()
                 } catch (e: Exception) {
-                    tvConsole.text = """
-                        [BŁĄD LOGOWANIA / TLS]
+                    console.text = """
+                        [BŁĄD POŁĄCZENIA / TLS]
                         ${e.javaClass.simpleName}: ${e.message}
                     """.trimIndent()
                 }

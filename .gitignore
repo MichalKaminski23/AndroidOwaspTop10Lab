@@ -1,1 +1,9 @@
+# IDE & OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Research dumps / extracted backups
 artifacts/M09_backups/
+artifacts/**/*.ab

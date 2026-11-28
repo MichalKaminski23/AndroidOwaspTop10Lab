@@ -7,7 +7,9 @@
     android:background="#F5F5F7"
     android:orientation="vertical">
 
-    <include layout="@layout/layout_module_header" />
+    <include
+        android:id="@+id/header"
+        layout="@layout/layout_module_header" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -127,6 +129,7 @@
         </com.google.android.material.card.MaterialCardView>
 
         <include
+            android:id="@+id/consoleCard"
             layout="@layout/layout_console_card"
             android:layout_width="match_parent"
             android:layout_height="0dp"

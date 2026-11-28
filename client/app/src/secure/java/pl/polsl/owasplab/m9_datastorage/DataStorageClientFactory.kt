@@ -18,7 +18,6 @@ object DataStorageClientFactory {
         SecureDataStorageClient(context.applicationContext)
 }
 
-@Suppress("DEPRECATION")
 private class SecureDataStorageClient(private val context: Context) : DataStorageClient {
     private val prefsName = "user_credentials_secure"
     private val secretFileName = "secret_note_secure.bin"

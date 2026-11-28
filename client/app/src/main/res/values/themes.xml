@@ -1,8 +1,8 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.OWASPLab" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+<resources>
+    <!-- Stały motyw jasny spójny z paletą kolorów kart i nagłówków laboratorium -->
+    <style name="Base.Theme.OWASPLab" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#1A237E</item>
+        <item name="colorSurface">#FFFFFF</item>
     </style>
 
     <style name="Theme.OWASPLab" parent="Base.Theme.OWASPLab" />

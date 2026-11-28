@@ -149,20 +149,31 @@ W systemie Android mechanizm kopii zapasowych przeszedł istotną ewolucję arch
 | **`fullBackupContent` (`backup_rules.xml`)** | Android 6.0 – 11 (API 23–30) | Starszy system Auto Backup. Definiuje reguły `<include>` / `<exclude>` dla całego procesu tworzenia kopii. |
 | **`dataExtractionRules` (`data_extraction_rules.xml`)** | Android 12+ (API 31+) | Nowoczesny, granularny system separujący kopię do chmury (`<cloud-backup>`) od bezpośredniego transferu z urządzenia na urządzenie (`<device-transfer>`, np. kablem USB lub przez Wi-Fi Direct). |
 
-#### Dlaczego w kodzie projektu pliki `data_extraction_rules.xml` i `backup_rules.xml` pozostały domyślne (nieskonfigurowane)?
-Jest to **świadoma decyzja architektoniczna i dydaktyczna**, która precyzyjnie ilustruje przyczyny powstawania podatności w realnych projektach komercyjnych:
+#### Jak skonfigurowano pliki `data_extraction_rules.xml` i `backup_rules.xml` w projekcie?
 
-1. **Wariant `vulnerable` (Odzwierciedlenie błędu ludzkiego deweloperów):**
-   Podczas tworzenia nowego projektu w środowisku Android Studio, kreator automatycznie generuje domyślne pliki `data_extraction_rules.xml` i `backup_rules.xml` z zakomentowanymi przykładami (znaczniki `TODO`). 
-   Wielu programistów nie konfiguruje tych reguł, pozostawiając je puste i ustawiając `android:allowBackup="true"`.
-   **Skutek domyślnej konfiguracji w Androidzie:** Jeśli pliki reguł nie zawierają żadnych dyrektyw `<exclude>`, system operacyjny przyjmuje zasadę: **"kopiuj wszystko"**. Wszystkie bazy danych, pliki SharedPreferences oraz katalog `files/` trafiają bez żadnej filtracji do kopii zapasowej. Wariant `vulnerable` ma za zadanie zademonstrować ten powszechny scenariusz zaniechania.
+1. **Wariant `vulnerable` (Pełne dopuszczenie ekstrakcji danych):**
+   Manifest wariantu podatnego (`app/src/vulnerable/AndroidManifest.xml`) ustawia `android:allowBackup="true"` oraz jawnie wskazuje oba pliki reguł (`app/src/main/res/xml/data_extraction_rules.xml` i `backup_rules.xml`), które zawierają pełne włączenie katalogów `sharedpref` i `file`:
+   ```xml
+   <!-- data_extraction_rules.xml (Android 12+) -->
+   <data-extraction-rules>
+       <cloud-backup>
+           <include domain="sharedpref" path="."/>
+           <include domain="file" path="."/>
+       </cloud-backup>
+       <device-transfer>
+           <include domain="sharedpref" path="."/>
+           <include domain="file" path="."/>
+       </device-transfer>
+   </data-extraction-rules>
+   ```
+   Sekcja `<device-transfer>` jest kluczowa na Androidzie 12+ (testowane na emulatorze Android 17 / API 37), ponieważ polecenie `adb backup` mapuje się obecnie na transfer lokalny D2D — bez tej sekcji `BackupManagerService` odrzucałby pakiet jako niekwalifikujący się do transferu.
 
 2. **Wariant `secure` (Zasada Fail-Safe / Zero Trust):**
-   W wariancie bezpiecznym zastosowano flagę `android:allowBackup="false"`.
-   Zgodnie ze specyfikacją platformy Android, flaga `android:allowBackup="false"` stanowi **nadrzędny wyłącznik (Kill-Switch)**. Gdy jest ona ustawiona na `false`, system Android **całkowicie ignoruje** pliki `data_extraction_rules.xml` oraz `backup_rules.xml` – żadna kopia (ani chmurowa, ani lokalna, ani przez `adb backup`) nie jest dozwolona. Definiowanie szczegółowych reguł wykluczeń w wariancie `secure` byłoby kodem martwym i mylącym.
+   W wariancie bezpiecznym (`app/src/secure/AndroidManifest.xml`) zastosowano flagę `android:allowBackup="false"` i nie podpinano reguł dopuszczających kopię.
+   Zgodnie ze specyfikacją platformy Android, atrybut `android:allowBackup="false"` stanowi nadrzędny wyłącznik w buildach produkcyjnych (`release`) — system blokuje wówczas wykonanie kopii (zarówno chmurowej, jak i przez `adb backup`).
 
-3. **Kiedy reguły XML są wdrażane w aplikacjach komercyjnych?**
-   Szczegółowa konfiguracja reguł `<exclude>` (jak pokazano w sekcji 6 *Remediation*) jest wymagana **wyłącznie wtedy**, gdy aplikacja biznesowo *musi* wspierać kopię zapasową (np. w celu zachowania preferencji interfejsu czy lokalnych stanów koszyka po zmianie telefonu przez użytkownika). Wówczas włącza się `allowBackup="true"`, ale pliki zawierające tokeny, klucze i bazy danych są w regułach jawnie wykluczane. Dla aplikacji bankowych i medycznych najlepszą praktyką pozostaje bezwzględne `allowBackup="false"`.
+3. **Kiedy szczegółowe reguły `<exclude>` są wdrażane w aplikacjach komercyjnych?**
+   Wykluczenia `<exclude>` (jak pokazano w sekcji 6 *Remediation*) są stosowane wtedy, gdy aplikacja biznesowo *musi* wspierać kopię zapasową (np. w celu zachowania ustawień interfejsu po zmianie telefonu). Wówczas pozostawia się `allowBackup="true"`, ale jawnie wyklucza pliki z tokenami i kluczami. Dla aplikacji bankowych i medycznych najlepszą praktyką pozostaje bezwzględne `allowBackup="false"`.
 
 ---
 
@@ -201,8 +212,7 @@ W pracy magisterskiej stanowi to doskonały punkt do analizy ewolucji bezpiecze�
 | **Android Debug Bridge (ADB)** | CLI / Diagnostyka platformy | Wykonywanie poleceń powłoki w kontekście uprawnień aplikacji (`run-as`) oraz ekstrakcja kopii zapasowej (`adb backup`). |
 | **Android Studio Device File Explorer** | Graficzny eksplorator plików | Bezpośrednia nawigacja po strukturze katalogów pamięci wewnętrznej emulatora/urządzenia debugowalnego. |
 | **Natywny moduł StorageDump** | Wbudowane narzędzie aplikacji | Zaimplementowana w laboratorium funkcja bezpośredniego zrzutu surowych bajtów (*Raw Disk Inspection*) prezentująca zawartość dysku w czasie rzeczywistym wewnątrz aplikacji. |
-| **Android Backup Extractor (`abe.jar`)** | Narzędzie analizy śledczej | Specjalistyczny dekoder formatu `.ab` do archiwum `.tar` (niezależny od wersji nagłówka i platformy OS). |
-| **Python (`zlib` + `tarfile`)** | Skrypt analityczny | Uniwersalna, międzyplatformowa metoda ekstrakcji danych z plików `.ab`. |
+| **Python (`M09_backup_extractor.py`)** | Narzędzie automatyzacji M09 | Kompleksowy skrypt wykonujący `adb backup`, automatycznie tworzący foldery, parsujący format `.ab` (v1–v5), rozpakowujący archiwum i wyświetlający podgląd plików oraz logi `BackupManagerService`. |
 
 ---
 
@@ -244,8 +254,7 @@ adb shell "run-as pl.polsl.owasplab.vulnerable cat /data/user/0/pl.polsl.owaspla
 
 Jest to jeden z najbardziej krytycznych wektorów ataku w kategorii M9/M8, który pozwala wyciągnąć dane aplikacji z urządzenia podłączonego przez USB bez konieczności posiadania uprawnień roota.
 
-Wszystkie artefakty badawcze, zrzuty pamięci oraz skrypty analityczne dla tego modułu gromadzone są w dedykowanym katalogu:
-`artifacts/M09_backups/`
+Zrzuty kopii zapasowych (`.ab` oraz rozpakowane dane) gromadzone są w `artifacts/M09_backups/` (ignorowanym przez `.gitignore`), natomiast automatyczny skrypt znajduje się w `artifacts/M09_backup_extractor.py`.
 
 #### 4.1. Wykonanie kopii wariantu podatnego (`vulnerable`)
 1. W terminalu przejdź do dedykowanego folderu artefaktów:
@@ -282,88 +291,32 @@ W praktyce inżynierskiej i badawczej podejście to napotyka na poważne przeszk
 
 ---
 
-#### 4.3. Analiza porównawcza narzędzi ekstrakcji: Skrypt Python (`extract_ab.py`) vs `abe.jar`
+#### 4.3. Automatyzacja pełnego procesu za pomocą skryptu `M09_backup_extractor.py`
 
-W analizie śledczej kopii zapasowych Androida stosuje się dwa główne narzędzia. Poniższa tabela przedstawia ich zestawienie porównawcze:
+Skrypt `artifacts/M09_backup_extractor.py` łączy wszystkie etapy w jednym poleceniu:
+1. Odnajduje `adb` (z `PATH` lub Android SDK) i sprawdza aktywność emulatora.
+2. Tworzy katalogi `artifacts/M09_backups/` oraz osobne podfoldery `extracted_vulnerable/` i `extracted_secure/`.
+3. Uruchamia `adb backup -noapk` dla wybranego wariantu (po zatwierdzeniu komunikatu na ekranie urządzenia).
+4. Parsuje 4-liniowy nagłówek `.ab` (v1–v5), dekompresuje strumień `zlib` i wypakowuje zawartość z ochroną `filter="data"` (*Tar-Slip*).
+5. Wyświetla w konsoli podgląd plików tekstowych/XML, podgląd hex dla plików `.bin` oraz ostatnie logi `BackupManagerService` z `adb logcat`.
 
-| Kryterium porównawcze | Skrypt Python (`extract_ab.py`) | Narzędzie Java (`abe.jar` - Android Backup Extractor) |
-| :--- | :--- | :--- |
-| **Rekomendacja w projekcie** | **Główna, rekomendowana metoda** | Metoda alternatywna / uzupełniająca |
-| **Wsparcie wersji nagłówka** | **Pełne (v1 – v5):** Odczytuje linie nagłówka niezależnie od wersji formatu w Androidzie 11–17. | **Zmienne:** Starsze wersje z GitHuba wspierają tylko v1–v4 i zwracają błąd `Unsupported version: 5` na nowym Androidzie. |
-| **Wymagane środowisko** | Standardowy Python 3 (brak zewnętrznych bibliotek – tylko wbudowane `zlib`, `tarfile`). | Wymaga zainstalowanego środowiska Java Runtime (JRE / JDK). |
-| **Obsługa kopii z hasłem** | Tylko kopie nieszyfrowane (`encryption = none`). | Obsługuje deszyfrację AES-256 z hasłem użytkownika (PBKDF2). |
-| **Szybkość i wygoda** | **1 krok:** Automatycznie dekompresuje i wypakowuje pliki do folderu `apps/`. | **2 kroki:** Najpierw konwersja `.ab` -> `.tar`, a następnie wywołanie `tar -xvf`. |
-| **Transparentność akademicka** | **Bardzo wysoka:** 35 linii czytelnego kodu źródłowego do pracy magisterskiej. | Niska (zamknięta biblioteka binarna JAR). |
-
-**Podsumowanie i wybór metody:**
-- Do badań laboratoryjnych w niniejszym projekcie **zdecydowanie najlepiej używać skryptu Pythona (`extract_ab.py`)**. Jest natychmiastowy, bezbłędnie obsługuje wersję formatu 5 na emulatorze Android 17 i w jednym kroku rekonstruuje strukturę plików.
-- `abe.jar` pozostaje przydatny wyłącznie w scenariuszach, w których użytkownik podczas monitu `adb backup` wprowadził własne hasło szyfrujące (wówczas nagłówek wskazuje `AES-256` zamiast `none`).
-
----
-
-#### 4.4. Procedura ekstrakcji danych za pomocą skryptu Python (`extract_ab.py`)
-
-Skrypt `artifacts/M09_backups/extract_ab.py` został zoptymalizowany pod kątem automatycznego wykrywania nagłówka oraz zgodności z Pythonem 3.12+ (parametr `filter='data'` chroniący przed podatnością *Tar-Slip*):
-
-```python
-# artifacts/M09_backups/extract_ab.py
-import sys
-import os
-import zlib
-import tarfile
-import io
-
-filename = sys.argv[1] if len(sys.argv) > 1 else "backup_vulnerable.ab"
-
-if not os.path.exists(filename):
-    print(f"[-] Błąd: Plik '{filename}' nie istnieje!")
-    sys.exit(1)
-
-with open(filename, "rb") as f:
-    header_lines = 0
-    while header_lines < 4:
-        ch = f.read(1)
-        if not ch:
-            break
-        if ch == b"\n":
-            header_lines += 1
-    
-    compressed_data = f.read()
-
-try:
-    decompressed_data = zlib.decompress(compressed_data)
-    output_dir = os.path.join(os.path.dirname(os.path.abspath(filename)), "extracted_backup")
-    os.makedirs(output_dir, exist_ok=True)
-
-    with tarfile.open(fileobj=io.BytesIO(decompressed_data)) as tar:
-        members = tar.getmembers()
-        if not members:
-            print(f"[!] Uwaga: Archiwum jest puste (0 plików).")
-            print(f"    Prawdopodobna przyczyna: aplikacja zabrania kopii (allowBackup=false) lub brak uprawnień device-transfer.")
-        else:
-            try:
-                tar.extractall(path=output_dir, filter='data')
-            except TypeError:
-                tar.extractall(path=output_dir)
-            
-            abs_path = os.path.abspath(output_dir)
-            print(f"[+] Sukces! Wyekstrahowano {len(members)} elementów do katalogu:")
-            print(f"    --> {abs_path}")
-            for m in members:
-                print(f"        - {m.name} ({m.size} bajtów)")
-except Exception as e:
-    print(f"[-] Błąd dekompresji / rozpakowywania: {e}")
-```
-
-Uruchomienie ekstrakcji w folderze `artifacts/M09_backups/`:
+Uruchomienie z katalogu `artifacts/`:
 ```powershell
-cd C:\Users\Michal\AndroidOwaspTop10Lab\artifacts\M09_backups
-python extract_ab.py backup_vulnerable.ab
+cd C:\Users\Michal\AndroidOwaspTop10Lab\artifacts
+
+# Pełny backup + rozpakowanie + podgląd wariantu podatnego:
+python M09_backup_extractor.py vulnerable
+
+# Pełny backup + rozpakowanie + podgląd wariantu bezpiecznego:
+python M09_backup_extractor.py secure
+
+# Albo samo rozpakowanie istniejącego już pliku .ab:
+python M09_backup_extractor.py M09_backups\backup_vulnerable.ab
 ```
 
-Struktura wyekstrahowanych danych w `artifacts/M09_backups/extracted_backup/`:
+Struktura wyekstrahowanych danych w `artifacts/M09_backups/extracted_vulnerable/`:
 ```text
-extracted_backup/
+extracted_vulnerable/
 └── apps/
     └── pl.polsl.owasplab.vulnerable/
         ├── _manifest
@@ -371,16 +324,6 @@ extracted_backup/
         │   └── user_credentials.xml      <--- [M9] Jawny login (admin) i token JWT!
         └── f/
             └── secret_note.txt           <--- [M9] Jawna notatka o karcie płatniczej!
-```
-
----
-
-#### 4.5. Alternatywna procedura ekstrakcji za pomocą `abe.jar` (gdy kopia ma hasło)
-W przypadku korzystania z narzędzia Java:
-```powershell
-cd C:\Users\Michal\AndroidOwaspTop10Lab\artifacts\M09_backups
-java -jar abe.jar unpack backup_vulnerable.ab backup_vulnerable.tar [opcjonalne_haslo]
-tar -xvf backup_vulnerable.tar
 ```
 
 ---
@@ -455,8 +398,8 @@ Atakujący, który pobierze plik `secret_note_secure.bin` (przez wyciek z kopii 
 
 - **Inspekcja heksadecymalna w PowerShell:**
   ```powershell
-  # Wyświetlenie zrzutu bajtów w Windows PowerShell:
-  Format-Hex .\extracted_backup\apps\pl.polsl.owasplab.secure\f\secret_note_secure.bin
+  # Wyświetlenie zrzutu bajtów w Windows PowerShell (z katalogu artifacts\M09_backups):
+  Format-Hex .\extracted_secure\apps\pl.polsl.owasplab.secure\f\secret_note_secure.bin
   ```
   *(W systemach Linux / macOS odpowiednikiem jest polecenie `xxd secret_note_secure.bin` lub `hexdump -C`).*
 
@@ -559,7 +502,7 @@ Hex dump: 28722ec58c821f6f15afefa9a8266f853b4c1fd8cdc253084f08ec66620881a0cc9078
 | **Magazyn kluczy kryptograficznych** | Brak kluczy | Sprzętowy Android Keystore | MASVS-STORAGE-1 |
 | **Flaga `android:allowBackup` w manifeście** | `true` (podatność M9 / M8) | `false` (obrona obwodowa) | MASVS-STORAGE-2 |
 | **Reguły ekstrakcji kopii zapasowej** | Zezwalające (domyślny brak wykluczeń) | Blokada całkowita (`allowBackup="false"`) | MASVS-STORAGE-2 |
-| **Odporność na ekstrakcję przez `adb backup`** | **Brak** (pełny wyciek danych bez root) | **Pełna** (pusty kontener 1 KB, 0 danych) | MASVS-STORAGE-2 |
+| **Odporność na ekstrakcję przez `adb backup`** | **Brak** (pełny wyciek danych bez root) | **Pełna** (brak kopii w `release`; w `debug` tylko szyfrogramy bez `MasterKey`) | MASVS-STORAGE-2 |
 | **Odporność na inspekcję przez ADB / Root** | **Brak** (natychmiastowy odczyt) | **Pełna** (szyfrogram binarny) | MASVS-STORAGE-1 |
 
 ---
@@ -593,3 +536,35 @@ Aby skutecznie chronić dane lokalne w aplikacjach na system Android, programiś
 2. **Zasada minimalizmu danych (Data Minimization):** Najlepszym zabezpieczeniem danych jest ich nieprzechowywanie. Aplikacje mobilne powinny utrwalać lokalnie wyłącznie te dane, które są bezwzględnie niezbędne do działania w trybie offline. Wrażliwe poświadczenia powinny być natychmiast wymieniane na krótkoterminowe tokeny sesyjne.
 3. **Sprzętowa ochrona klucza jako fundament:** Bezpieczeństwo dowolnego algorytmu kryptograficznego opiera się na bezpieczeństwie jego klucza. Zastosowanie Android Keystore zapewnia, że nawet w przypadku całkowitej kompromitacji jądra systemu operacyjnego, materiał klucza chroniony w odizolowanym procesorze bezpieczeństwa (StrongBox / TEE) nie może zostać wyeksportowany w postaci jawnej.
 4. **Kluczowa rola konfiguracji kopii zapasowych:** Powszechny błąd polegający na pozostawieniu nieskonfigurowanych plików reguł przy jednoczesnym włączeniu `allowBackup="true"` całkowicie niweczy lokalne mechanizmy ochrony danych. Odpowiednie zarządzanie atrybutami kopii w manifeście jest równie istotne jak samo szyfrowanie plików.
+
+---
+
+## 8. Ściąga poleceń do szybkiego kopiowania (PowerShell)
+
+```powershell
+# 1. Instalacja obu wariantów na emulatorze
+cd C:\Users\Michal\AndroidOwaspTop10Lab\client
+.\gradlew.bat installVulnerableDebug installSecureDebug
+
+# 2. Podgląd surowych plików na urządzeniu (wariant vulnerable)
+adb shell "run-as pl.polsl.owasplab.vulnerable cat /data/user/0/pl.polsl.owasplab.vulnerable/shared_prefs/user_credentials.xml"
+adb shell "run-as pl.polsl.owasplab.vulnerable cat /data/user/0/pl.polsl.owasplab.vulnerable/files/secret_note.txt"
+
+# 3. Podgląd zaszyfrowanych plików na urządzeniu (wariant secure)
+adb shell "run-as pl.polsl.owasplab.secure cat /data/user/0/pl.polsl.owasplab.secure/shared_prefs/user_credentials_secure.xml"
+adb shell "run-as pl.polsl.owasplab.secure od -tx1 /data/user/0/pl.polsl.owasplab.secure/files/secret_note_secure.bin"
+
+# 4. Pełny automat M09 (adb backup + foldery + rozpakowanie + podgląd + logcat)
+cd C:\Users\Michal\AndroidOwaspTop10Lab\artifacts
+python M09_backup_extractor.py vulnerable
+python M09_backup_extractor.py secure
+
+# 5. Samo rozpakowanie istniejącego pliku .ab (opcjonalnie)
+python M09_backup_extractor.py M09_backups\backup_vulnerable.ab
+
+# 6. Sprawdzenie logów odmowy/akceptacji backupu w Logcat
+adb logcat -d -s BackupManagerService
+
+# 7. Podgląd binarnego pliku .bin po ekstrakcji (PowerShell)
+Format-Hex .\M09_backups\extracted_secure\apps\pl.polsl.owasplab.secure\f\secret_note_secure.bin
+```

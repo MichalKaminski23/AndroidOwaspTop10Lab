@@ -1,0 +1,20 @@
+name: owasp-mobile-lab
+
+services:
+  api-http:
+    build: .
+    image: owasp-mobile-lab-server:latest
+    container_name: owasp-mobile-lab-server-http
+    ports:
+      - "8000:8000"
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+  api-https:
+    build: .
+    image: owasp-mobile-lab-server:latest
+    container_name: owasp-mobile-lab-server-https
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./certs:/app/certs:ro
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8443", "--ssl-keyfile", "/app/certs/key.pem", "--ssl-certfile", "/app/certs/cert.pem"]

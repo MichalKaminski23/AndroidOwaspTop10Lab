@@ -37,7 +37,8 @@ Projekt laboratoryjny składa się z dwóch niezależnych komponentów:
                   |  [M5CommunicationActivity]                   |
                   |      ├── Pole: Użytkownik                    |
                   |      ├── Pole: Hasło                         |
-                  |      └── Przyciski: Ping, Zaloguj            |
+                  |      ├── Switch: Certificate Pinning (secure)|
+                  |      └── Przyciski: Ping, Zaloguj, Konto     |
                   +----------------------------------------------+
                                   │               │
       Wariant VULNERABLE (HTTP)   │               │   Wariant SECURE (HTTPS)
@@ -62,71 +63,64 @@ Projekt laboratoryjny składa się z dwóch niezależnych komponentów:
 Wariant podatny symuluje aplikację, w której zignorowano wymogi bezpieczeństwa transmisji:
 - **Konfiguracja manifestu (`app/src/vulnerable/AndroidManifest.xml`):**
   ```xml
-  <!-- M5 -->
+  <!-- M5: usesCleartextTraffic="true" pozwala na nieszyfrowany ruch HTTP -->
   <application
       android:allowBackup="true"
+      android:networkSecurityConfig="@xml/network_security_config"
       android:usesCleartextTraffic="true" />
   ```
-  Flaga `android:usesCleartextTraffic="true"` wyłącza wbudowaną w Androida (od wersji 9 / API 28) blokadę przesyłania danych czystym tekstem.
+  Flaga `android:usesCleartextTraffic="true"` oraz własny plik `app/src/vulnerable/res/xml/network_security_config.xml` (`<base-config cleartextTrafficPermitted="true">`) wyłączają wbudowaną w Androida (od wersji 9 / API 28) blokadę przesyłania danych czystym tekstem i zaufania do certyfikatów użytkownika.
 - **Konfiguracja bazowego adresu URL (`build.gradle.kts`):**
   ```kotlin
   create("vulnerable") {
       dimension = "security"
       applicationIdSuffix = ".vulnerable"
       versionNameSuffix = "-vulnerable"
-      buildConfigField("String", "BASE_URL", "\"http://127.0.0.1:8000\"") // M5
+      buildConfigField("String", "BASE_URL", "\"http://localhost:8000\"") // M5
   }
   ```
 - **Implementacja klienta sieciowego (`VulnerableNetworkClient`):**
-  Aplikacja wysyła zapytania `POST /api/auth/login` z nagłówkiem `Content-Type: application/json` zawierającym login i hasło w postaci jawnego tekstu przez nieszyfrowany protokół HTTP.
+  Aplikacja wysyła zapytania `POST /api/auth/login` (z payloadem `JSONObject`) oraz `GET /api/user/account` z nagłówkiem `Authorization: Bearer <token>` przez nieszyfrowany protokół HTTP.
 
 ### 2.2. Wariant bezpieczny (`secure`)
 Wariant bezpieczny realizuje podejście **Defense in Depth** (obrona w głąb):
 - **Blokada ruchu jawnego (`app/src/secure/AndroidManifest.xml`):**
   ```xml
-  <!-- M5 -->
+  <!-- M5: usesCleartextTraffic="false" wymusza szyfrowanie TLS i blokuje HTTP -->
   <application
       android:allowBackup="false"
-      android:usesCleartextTraffic="false"
-      tools:replace="android:allowBackup" />
+      android:networkSecurityConfig="@xml/network_security_config"
+      android:usesCleartextTraffic="false" />
   ```
   Wymusza, aby system operacyjny Android blokował na poziomie stosu sieciowego dowolne próby wysłania żądania HTTP.
-- **Konfiguracja Network Security Config (`network_security_config.xml`):**
+- **Konfiguracja Network Security Config (`app/src/secure/res/xml/network_security_config.xml`):**
   ```xml
-  <!-- M5 -->
+  <!-- M5: wariant bezpieczny blokuje cleartext; user CA tylko w debug-overrides -->
   <network-security-config>
+      <base-config cleartextTrafficPermitted="false" />
       <debug-overrides>
           <trust-anchors>
-              <certificates src="user" />    <!-- Pozwala na inspekcję proxy w trybie debug (Burp Suite) -->
+              <certificates src="user" />
               <certificates src="system" />
           </trust-anchors>
       </debug-overrides>
-      <domain-config cleartextTrafficPermitted="true">
-          <!-- W projekcie demonstracyjnym 127.0.0.1 ma cleartext=true ze względu na współdzielenie pliku przez wariant vulnerable (port 8000). -->
-          <!-- W czystej aplikacji produkcyjnej cleartextTrafficPermitted powinno być ustawione na false. -->
+      <domain-config cleartextTrafficPermitted="false">
           <domain includeSubdomains="false">127.0.0.1</domain>
           <domain includeSubdomains="false">localhost</domain>
           <trust-anchors>
               <certificates src="@raw/server_cert" />
               <certificates src="system" />
-              <certificates src="user" />
           </trust-anchors>
       </domain-config>
   </network-security-config>
   ```
+  Dzięki rozdzieleniu plików konfiguracji sieciowej pomiędzy warianty, `cleartextTrafficPermitted="false"` obowiązuje bezwzględnie dla `secure`, a certyfikaty użytkownika (Burp Suite) mogą być akceptowane wyłącznie w kompilacji `debug` przez `<debug-overrides>`.
 
-### 2.3. Mechanizm przełączania inspekcji proxy (`ALLOW_BURP_LAB_INSPECTION`) i Certificate Pinning
-W pliku `app/src/secure/java/pl/polsl/owasplab/m5_communication/NetworkClientFactory.kt` zaimplementowano konfigurowalny mechanizm walidacji SSL:
-```kotlin
-companion object {
-    private const val ALLOW_BURP_LAB_INSPECTION = true
-}
-```
-Mechanizm ten realizuje dwa scenariusze laboratoryjne:
-1. **Tryb demonstracyjny / analiza w Burp Suite (`ALLOW_BURP_LAB_INSPECTION = true`):**
-   Aplikacja inicjalizuje domyślny magazyn zaufania (`init(null as KeyStore?)`), dzięki czemu respektuje regułę `<certificates src="user" />` z pliku `network_security_config.xml` i akceptuje certyfikat Burp Suite zainstalowany w pamięci użytkownika na emulatorze. Pozwala to na podgląd i modyfikację ruchu HTTPS w narzędziu proxy.
-2. **Tryb pełnego przypinania certyfikatu / blokada MitM (`ALLOW_BURP_LAB_INSPECTION = false`):**
-   Aplikacja aktywuje `CertificatePinner` biblioteki OkHttp, weryfikujący skrót kryptograficzny (hash SHA-256) certyfikatu serwera:
+### 2.3. Przełącznik Certificate Pinning w interfejsie aplikacji (`SecureNetworkClient`)
+W pliku `app/src/secure/java/pl/polsl/owasplab/m5_communication/NetworkClientFactory.kt` zaimplementowano dwie konfiguracje klienta `OkHttpClient`, przełączane dynamicznie w UI za pomocą kontrolki `switchPinning`:
+
+1. **Tryb domyślny – aktywny Certificate Pinning (`isPinningEnabled = true`):**
+   Aplikacja inicjalizuje dedykowany `KeyStore` zawierający wyłącznie certyfikat serwera (`@raw/server_cert`) oraz aktywuje `CertificatePinner`, weryfikujący skrót kryptograficzny (hash SHA-256) certyfikatu:
    ```kotlin
    val pin = CertificatePinner.pin(certificate)
    val certificatePinner = CertificatePinner.Builder()
@@ -134,9 +128,10 @@ Mechanizm ten realizuje dwa scenariusze laboratoryjne:
        .add("localhost", pin)
        .add("10.0.2.2", pin)
        .build()
-   builder.certificatePinner(certificatePinner)
    ```
-   W tym trybie próba podsłuchu przez Burp Suite kończy się natychmiastowym przerwaniem połączenia przez aplikację z błędem `CertificatePinnerException`, demonstrując pełną odporność na atak Man-in-the-Middle nawet w obecności obcego certyfikatu CA w systemie.
+   W tym trybie próba podsłuchu przez Burp Suite kończy się natychmiastowym przerwaniem połączenia przez aplikację z błędem `SSLHandshakeException` (`CertPathValidatorException`) lub `SSLPeerUnverifiedException`, demonstrując pełną odporność na atak Man-in-the-Middle nawet w obecności obcego certyfikatu CA w systemie.
+2. **Tryb inspekcji laboratoryjnej (`isPinningEnabled = false`):**
+   Po odznaczeniu przełącznika `Certificate Pinning` w ekranie M5, klient korzysta z domyślnego `TrustManagera` systemu Android. W buildzie `debug` respektuje on sekcję `<debug-overrides>` (`<certificates src="user" />`), co umożliwia badaczowi analizę i modyfikację ruchu HTTPS w Burp Suite bez konieczności rekompilacji aplikacji (w buildzie `release` `<debug-overrides>` jest automatycznie ignorowane przez system Android).
 
 ---
 
@@ -154,16 +149,13 @@ Mechanizm ten realizuje dwa scenariusze laboratoryjne:
 ## 4. Procedura testowa i scenariusze laboratoryjne krok po kroku
 
 ### Krok 1: Przygotowanie środowiska i serwera API
-1. W terminalu PowerShell przejdź do katalogu serwera i zbuduj kontener:
+1. W terminalu PowerShell przejdź do katalogu serwera i uruchom oba warianty (HTTP na porcie `8000` oraz HTTPS na porcie `8443`) za pomocą `docker compose`:
    ```powershell
    cd C:\Users\Michal\AndroidOwaspTop10Lab\server
-   docker build -t owasp-mobile-lab-server .
+   docker compose up -d --build
    ```
-2. Uruchom serwer HTTP (dla wariantu podatnego):
-   ```powershell
-   docker run -d --name owasp-mobile-lab-server-http -p 8000:8000 -v "${PWD}:/app" owasp-mobile-lab-server uvicorn main:app --host 0.0.0.0 --port 8000
-   ```
-3. Weryfikacja działania endpointu zdrowia:
+   *(Alternatywnie można zbudować obraz i uruchomić pojedynczy kontener HTTP przez `docker build` / `docker run` zgodnie z plikiem `server/README.md`).*
+2. Weryfikacja działania endpointu zdrowia:
    ```powershell
    Invoke-RestMethod http://localhost:8000/api/health
    ```
@@ -179,7 +171,7 @@ Mechanizm ten realizuje dwa scenariusze laboratoryjne:
    ```powershell
    adb reverse tcp:8000 tcp:8000
    ```
-   Dzięki temu odwołanie z emulatora do `http://127.0.0.1:8000` trafia bezpośrednio do serwera na maszynie-hoście.
+   Dzięki temu odwołanie z emulatora do `http://localhost:8000` trafia bezpośrednio do serwera na maszynie-hoście.
 
 ### Krok 3: Scenariusz A – Pasywny podsłuch ruchu w Wireshark
 1. Uruchom program **Wireshark**.
@@ -197,12 +189,13 @@ Mechanizm ten realizuje dwa scenariusze laboratoryjne:
 8. Kliknij na pakiecie prawym przyciskiem myszy i wybierz **Follow -> TCP Stream**.
 
 ### Krok 4: Scenariusz B – Aktywny atak Man-in-the-Middle i przechwytywanie w Burp Suite
-1. Uruchom **Burp Suite** i upewnij się, że proxy nasłuchuje na `127.0.0.1:8080` (lub na wszystkich interfejsach: `All interfaces`).
-2. W emulatorze Androida ustaw proxy:
-   - W ustawieniach emulatora (ikona trzech kropek w pasku bocznym) -> **Settings** -> **Proxy** -> wybierz **Manual proxy configuration**.
+1. Uruchom **Burp Suite** i w **Proxy -> Proxy settings** upewnij się, że listener na porcie `8080` ma zaznaczone **Running** oraz nasłuchuje na **All interfaces** (`*:8080`).
+2. W emulatorze Androida ustaw proxy w sieci Wi-Fi (albo w ustawieniach emulatora):
+   - W ustawieniach emulatora (**Settings -> Network & internet -> Internet -> AndroidWifi -> Edit -> Proxy -> Manual** lub w pasku bocznym emulatora **... -> Settings -> Proxy**):
    - Adres hosta: `10.0.2.2` (specjalny alias wskazujący na maszynę hosta z wnętrza emulatora).
    - Port: `8080`.
-3. Przejdź do zakładki **Proxy -> HTTP history** w Burp Suite, aby obserwować zarejestrowane transakcje HTTP/HTTPS.
+3. Do testów HTTPS w wariancie `secure` (przy wyłączonym Pinningu) zainstaluj na emulatorze certyfikat CA Burpa (`PortSwigger CA`): pobierz go w przeglądarce emulatora z `http://burpsuite` (lub wyeksportuj z Burpa jako `cacert.cer`) i zainstaluj w **Settings -> Security & privacy -> More security settings -> Encryption & credentials -> Install a certificate -> CA certificate**.
+4. Przejdź do zakładki **Proxy -> HTTP history** w Burp Suite, aby obserwować zarejestrowane transakcje HTTP/HTTPS.
 
 ---
 
@@ -237,21 +230,21 @@ Funkcja **Intercept** w narzędziu Burp Suite to podstawowe narzędzie badawcze 
    - **Hasło:** `Haslo123`
 3. Kliknij przycisk **Zaloguj (/login)**.
 4. Zauważ, że interfejs aplikacji zawiesza się na ikonie ładowania (oczekuje na odpowiedź sieciową).
-5. W oknie Burp Suite pojawi się przechwycone żądanie `POST /api/v1/auth/login`:
+5. W oknie Burp Suite pojawi się przechwycone żądanie `POST /api/auth/login`:
    ```http
-   POST /api/v1/auth/login HTTP/1.1
-   Host: 127.0.0.1:8000
+   POST /api/auth/login HTTP/1.1
+   Host: localhost:8000
    Content-Type: application/json
-   Content-Length: 46
+   Content-Length: 47
 
    {"username":"jan_kowalski","password":"Haslo123"}
    ```
 6. **Modyfikacja danych (Atak):**
-   - Zmień wartość `username` na inne konto (np. `admin`), lub
-   - Zmodyfikuj hasło, lub
+   - Zmień wartość `username` na inne konto (np. `admin`) oraz `password` na `admin123`, lub
    - Dopisz dodatkowe parametry w obiekcie JSON, np. `,"role":"superuser"`.
 7. Kliknij przycisk **Forward** w Burp Suite.
 8. Serwer przetwarza żądanie z danymi sfałszowanymi w locie przez badacza, a nie z danymi wpisanymi przez użytkownika w formularzu Androida!
+9. Następnie kliknij w aplikacji **Pobierz dane konta (/account)**, aby zaobserwować w Burp Suite przesyłanie przechwyconego nagłówka `Authorization: Bearer jwt_lab_test_token_1234567890` do endpointu `GET /api/user/account`.
 
 #### 5.2. Modyfikacja odpowiedzi serwera w locie (Response Tampering)
 Modyfikacja odpowiedzi pozwala sprawdzić, czy aplikacja mobilna bezkrytycznie ufa danym zwróconym przez backend:
@@ -260,16 +253,16 @@ Modyfikacja odpowiedzi pozwala sprawdzić, czy aplikacja mobilna bezkrytycznie u
 3. Gdy żądanie zatrzyma się w Burp Suite, kliknij na nim prawym przyciskiem myszy i wybierz:
    **Do intercept -> Response to this request**.
 4. Kliknij **Forward** (żądanie trafia do backendu).
-5. Backend generuje negatywną odpowiedź (np. `HTTP/1.1 401 Unauthorized` z treścią `{"detail":"Invalid credentials"}`).
+5. Backend generuje negatywną odpowiedź (`HTTP/1.1 401 Unauthorized` z treścią `{"detail":"Niepoprawny login lub hasło."}`).
 6. Pakiet odpowiedzi zatrzymuje się w oknie Burp Suite przed dotarciem do telefonu!
 7. **Fałszowanie odpowiedzi (Atak):**
    - Zmień nagłówek z `HTTP/1.1 401 Unauthorized` na `HTTP/1.1 200 OK`.
    - Zmień ciało odpowiedzi z błędu na prawidłowy obiekt sukcesu:
      ```json
-     {"access_token":"sfałszowany_token_jwt","token_type":"bearer","user":{"id":1,"username":"admin","role":"admin"}}
+     {"status":"Sukces","token":"sfalszowany_token_jwt","wiadomość":"Zalogowano pomyślnie."}
      ```
 8. Kliknij **Forward**.
-9. **Obserwacja w aplikacji Android:** Aplikacja parsuje odpowiedź i traktuje logowanie jako w pełni udane (bypassing client-side authentication check), prezentując widok zalogowanego użytkownika lub komunikat o sukcesie.
+9. **Obserwacja w aplikacji Android:** Aplikacja parsuje odpowiedź i traktuje logowanie jako udane (bypassing client-side authentication check), wyświetlając status `[SUKCES (HTTP 200)]`. Dopiero próba wywołania `GET /api/user/account` z tym sfałszowanym tokenem zostanie odrzucona przez serwer kodem `401 Unauthorized`.
 
 #### 5.3. Odrzucanie pakietów (Drop) i testy odporności aplikacji
 Przycisk **Drop** w oknie Intercept powoduje natychmiastowe porzucenie połączenia TCP bez wysyłania odpowiedzi. Pozwala to badać:
@@ -279,14 +272,16 @@ Przycisk **Drop** w oknie Intercept powoduje natychmiastowe porzucenie połącze
 ---
 
 ### Krok 6: Scenariusz D – Test wariantu bezpiecznego (`secure`)
-1. Zatrzymaj kontener HTTP i uruchom kontener HTTPS:
+1. Upewnij się, że kontener `api-https` z `docker compose` działa na porcie `8443`:
    ```powershell
-   docker stop owasp-mobile-lab-server-http
-   docker rm owasp-mobile-lab-server-http
-   docker run -d --name owasp-mobile-lab-server-https -p 8443:8443 -v "${PWD}:/app" owasp-mobile-lab-server
+   cd C:\Users\Michal\AndroidOwaspTop10Lab\server
+   docker compose ps
+   curl.exe -k https://localhost:8443/api/health
    ```
-2. Zainstaluj wariant `secure` na emulatorze:
+   *(Jeśli kontenery nie są jeszcze uruchomione, wykonaj `docker compose up -d --build` — `api-http` i `api-https` działają równolegle, nie trzeba zatrzymywać HTTP).*
+2. Zbuduj i zainstaluj wariant `secure` na emulatorze:
    ```powershell
+   cd C:\Users\Michal\AndroidOwaspTop10Lab\client
    .\gradlew.bat installSecureDebug
    ```
    Gradle automatycznie wykona `adb reverse tcp:8443 tcp:8443`.
@@ -294,7 +289,12 @@ Przycisk **Drop** w oknie Intercept powoduje natychmiastowe porzucenie połącze
    ```text
    tcp.port == 8443
    ```
-4. Wykonaj logowanie w aplikacji i przeanalizuj strumień danych w Wiresharku.
+4. **Test 1 (Certificate Pinning WŁĄCZONY – domyślny):**
+   Zostaw przełącznik **Certificate Pinning** włączony i kliknij **Ping (/health)** lub **Zaloguj (/login)**:
+   - Z włączonym proxy Burp Suite połączenie zostanie odrzucone (`SSLHandshakeException` / `CertPathValidatorException` lub `SSLPeerUnverifiedException`).
+   - Bez proxy Burp Suite połączenie przejdzie bezpośrednio do backendu HTTPS, a w Wiresharku zobaczysz wyłącznie zaszyfrowane rekordy `Application Data`.
+5. **Test 2 (Certificate Pinning WYŁĄCZONY – inspekcja HTTPS w trybie `debug`):**
+   Odznacz przełącznik **Certificate Pinning** w ekranie M5 i ponownie kliknij **Zaloguj (/login)** oraz **Pobierz dane konta (/account)** — w buildzie `debug` zadziała `<debug-overrides>`, dzięki czemu odszyfrowane żądania HTTPS pojawią się w **Burp Suite -> Proxy -> HTTP history** (w buildzie `release` przełącznik jest ukryty i pinning jest wymuszony na stałe).
 
 ---
 
@@ -307,20 +307,27 @@ Podczas badania wariantu `vulnerable` zaobserwowano pełną podatność na pasyw
 POST /api/auth/login HTTP/1.1
 Content-Type: application/json; charset=UTF-8
 Content-Length: 61
-Host: 127.0.0.1:8000
+Host: localhost:8000
 Connection: Keep-Alive
 User-Agent: okhttp/5.5.1
 
 {"username":"badacz_owasp","password":"MojeSekretneHaslo123!"}
 ```
 
-Odpowiedź serwera:
+Odpowiedź serwera (`POST /api/auth/login` dla danych `admin` / `admin123`):
 ```http
 HTTP/1.1 200 OK
-content-length: 174
+content-length: 89
 content-type: application/json
 
-{"access_token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...","token_type":"bearer","user":{"id":1,"username":"badacz_owasp","role":"admin"}}
+{"status":"Sukces","token":"jwt_lab_test_token_1234567890","wiadomość":"Zalogowano pomyślnie."}
+```
+
+Kolejne żądanie pobrania danych wrażliwych (`GET /api/user/account`) ujawnia jawny nagłówek autoryzacji oraz dane PII (PESEL, numer konta, saldo):
+```http
+GET /api/user/account HTTP/1.1
+Authorization: Bearer jwt_lab_test_token_1234567890
+Host: localhost:8000
 ```
 
 **Wnioski z obserwacji:**
@@ -337,7 +344,7 @@ W wariancie `secure` analiza strumienia TCP w Wiresharku wykazuje:
    ```text
    Encrypted Application Data: 17030300a5... (ciąg nieczytelnych bajtów)
    ```
-3. Próba wykonania ataku MitM przez Burp Suite bez zainstalowanego i zaufanego certyfikatu (lub z aktywnym Certificate Pinning) kończy się natychmiastowym zerwaniem połączenia przez aplikację z błędem `SSLHandshakeException` / `CertificatePinnerException`.
+3. Próba wykonania ataku MitM przez Burp Suite bez zainstalowanego i zaufanego certyfikatu (lub z aktywnym Certificate Pinning) kończy się natychmiastowym zerwaniem połączenia przez aplikację z błędem `SSLHandshakeException` / `SSLPeerUnverifiedException`.
 
 ### 5.3. Tabela porównawcza wariantów
 
@@ -364,7 +371,7 @@ Odpowiedź wynika z fundamentalnie różnej roli obu narzędzi:
 **Kiedy nawet w Burp Suite dane nie będą widoczne jako jawny tekst?**
 1. **Szyfrowanie w warstwie aplikacji (Payload Encryption):** Gdy aplikacja przed wysłaniem szyfruje ciało żądania algorytmem AES/RSA kluczem publicznym backendu – wówczas Burp zdejmuje warstwę TLS, ale w środku widzi zaszyfrowany ciąg Base64.
 2. **Protokoły binarne:** Zastosowanie Protocol Buffers (Protobuf) lub gRPC zamiast formatu JSON.
-3. **Aktywny Certificate Pinning (`ALLOW_BURP_LAB_INSPECTION = false`):** Aplikacja odrzuca certyfikat Burpa, uniemożliwiając nawiązanie Tunelu 1 i zrywając połączenie w zarodku.
+3. **Aktywny Certificate Pinning (`isPinningEnabled = true` w aplikacji):** Aplikacja odrzuca certyfikat Burpa, uniemożliwiając nawiązanie Tunelu 1 i zrywając połączenie w zarodku.
 
 ---
 
@@ -457,3 +464,38 @@ W kontekście pracy magisterskiej dotyczącej **OWASP Mobile Top 10** pojawia si
 2. **Złudne poczucie bezpieczeństwa samego HTTPS:** Wdrożenie protokołu HTTPS jest warunkiem koniecznym, ale niewystarczającym. Bez mechanizmu przypinania certyfikatów (*Certificate Pinning*) aplikacja wciąż pozostaje podatna na atak MitM na zrootowanych urządzeniach lub w sieciach korporacyjnych korzystających z inspekcji SSL przez własne certyfikaty CA.
 3. **Funkcja Intercept jako dowód wrogiego środowiska wykonawczego:** Możliwość zatrzymania i dowolnej modyfikacji żądań i odpowiedzi w Burp Suite jednoznacznie dowodzi prawdziwości paradygmatu *"Never Trust the Client"*. Bezpieczeństwo aplikacji mobilnej nie może opierać się wyłącznie na walidacji po stronie interfejsu użytkownika w kodzie Kotlin/Java.
 4. **Praktyczny aspekt badawczy:** Połączenie narzędzia Wireshark (analiza warstwy 4 i 7 modelu OSI) oraz Burp Suite (analiza proxy poziomu aplikacji z funkcją Intercept) pozwala kompleksowo zademonstrować różnice pomiędzy transmisją podatną a bezpieczną, dostarczając twardych, powtarzalnych dowodów w badaniach naukowych.
+
+---
+
+## 8. Ściąga poleceń do szybkiego kopiowania (PowerShell)
+
+```powershell
+# 1. Start obu serwerów backendu (HTTP :8000 i HTTPS :8443)
+cd C:\Users\Michal\AndroidOwaspTop10Lab\server
+docker compose up -d --build
+docker compose ps
+
+# 2. Test dostępności backendu z hosta
+Invoke-RestMethod http://localhost:8000/api/health
+curl.exe -k https://localhost:8443/api/health
+
+# 3. Podgląd logów backendu na żywo
+docker compose logs -f
+
+# 4. Instalacja aplikacji (oba warianty obok siebie)
+cd C:\Users\Michal\AndroidOwaspTop10Lab\client
+.\gradlew.bat installVulnerableDebug installSecureDebug
+
+# 5. Ręczne sprawdzenie / odświeżenie przekierowania portów ADB
+adb reverse tcp:8000 tcp:8000
+adb reverse tcp:8443 tcp:8443
+adb reverse --list
+
+# 6. Filtry do Wireshark (wklej w pasek filtra)
+# tcp.port == 8000
+# tcp.port == 8443
+
+# 7. Zatrzymanie kontenerów po zakończeniu testów
+cd C:\Users\Michal\AndroidOwaspTop10Lab\server
+docker compose down
+```
