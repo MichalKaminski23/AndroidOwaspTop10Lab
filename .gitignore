@@ -4,6 +4,35 @@
 .DS_Store
 Thumbs.db
 
-# Research dumps / extracted backups
+# Android / Gradle (client)
+client/.gradle/
+client/.kotlin/
+client/local.properties
+client/build/
+client/**/build/
+client/captures/
+client/**/.externalNativeBuild/
+client/**/.cxx/
+*.apk
+*.aab
+logcat*.txt
+
+# Python / Backend (server)
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+
+# Logs, temp files & M09 dumps
+*.log
+*.tmp
 artifacts/M09_backups/
 artifacts/**/*.ab

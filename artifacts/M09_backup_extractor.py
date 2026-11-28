@@ -37,31 +37,26 @@ def resolve_adb() -> str:
         candidates.append(Path(local_appdata) / "Android" / "Sdk" / "platform-tools" / "adb.exe")
 
     home = Path.home()
-    candidates.extend([
-        home / "Android" / "Sdk" / "platform-tools" / "adb",
-        home / "Library" / "Android" / "sdk" / "platform-tools" / "adb",
-    ])
+    candidates.extend(
+        [
+            home / "Android" / "Sdk" / "platform-tools" / "adb",
+            home / "Library" / "Android" / "sdk" / "platform-tools" / "adb",
+        ]
+    )
 
     for candidate in candidates:
         if candidate.is_file():
             return str(candidate)
 
-    raise FileNotFoundError(
-        "Nie znaleziono narzędzia 'adb'. Dodaj platform-tools do PATH lub ustaw ANDROID_HOME."
-    )
+    raise FileNotFoundError("Nie znaleziono narzędzia 'adb'. Dodaj platform-tools do PATH lub ustaw ANDROID_HOME.")
 
 
 def ensure_connected_device(adb: str) -> None:
     """Sprawdza, czy podłączone jest co najmniej jedno aktywne urządzenie/emulator."""
     result = subprocess.run([adb, "devices"], capture_output=True, text=True, check=True)
-    active = [
-        line for line in result.stdout.splitlines()[1:]
-        if line.strip() and line.strip().endswith("\tdevice")
-    ]
+    active = [line for line in result.stdout.splitlines()[1:] if line.strip() and line.strip().endswith("\tdevice")]
     if not active:
-        raise RuntimeError(
-            "Brak aktywnego emulatora/urządzenia w 'adb devices'. Uruchom emulator i spróbuj ponownie."
-        )
+        raise RuntimeError("Brak aktywnego emulatora/urządzenia w 'adb devices'. Uruchom emulator i spróbuj ponownie.")
 
 
 def run_adb_backup(adb: str, package_name: str, ab_path: Path) -> None:
@@ -131,7 +126,7 @@ def extract_ab_file(ab_path: Path, output_dir: Path) -> None:
         return
 
     if not payload:
-        print("[!] Archiwum nie zawiera danych (pusty kontener – aplikacja prawdopodobnie ma allowBackup=\"false\").")
+        print('[!] Archiwum nie zawiera danych (pusty kontener – aplikacja prawdopodobnie ma allowBackup="false").')
         return
 
     try:
@@ -169,7 +164,8 @@ def print_backup_logcat(adb: str, package_name: str) -> None:
         errors="replace",
     )
     relevant = [
-        line for line in result.stdout.splitlines()
+        line
+        for line in result.stdout.splitlines()
         if package_name in line or "Adb backup" in line or "backup" in line.lower()
     ][-8:]
 
