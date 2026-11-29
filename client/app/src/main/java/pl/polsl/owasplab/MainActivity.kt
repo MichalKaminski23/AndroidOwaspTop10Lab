@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import pl.polsl.owasplab.databinding.ActivityMainBinding
 import pl.polsl.owasplab.m1_credentials.M1CredentialsActivity
+import pl.polsl.owasplab.m2_supplychain.M2SupplyChainActivity
 import pl.polsl.owasplab.m5_communication.M5CommunicationActivity
 import pl.polsl.owasplab.m9_datastorage.M9DataStorageActivity
 import pl.polsl.owasplab.utils.CategoryStatus
@@ -39,8 +40,9 @@ class MainActivity : AppCompatActivity() {
             OwaspCategory(
                 code = "M2",
                 title = "Inadequate Supply Chain Security",
-                description = "Zagrożenia związane z zewnętrznymi zależnościami, bibliotekami i procesem budowania.",
-                status = CategoryStatus.PLANNED
+                description = "Skompromitowane SDK, niepodpisane aktualizacje OTA, integralność APK i SBOM.",
+                status = CategoryStatus.READY,
+                destinationActivity = M2SupplyChainActivity::class.java
             ),
             OwaspCategory(
                 code = "M3",

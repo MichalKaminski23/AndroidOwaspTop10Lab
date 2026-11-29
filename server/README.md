@@ -141,6 +141,18 @@ Authorization: Bearer jwt_lab_test_token_1234567890
 Endpoint zwraca przykładowe, fikcyjne dane wrażliwe do testów. Nie należy
 podstawiać tu prawdziwych danych osobowych ani finansowych.
 
+### Poświadczenia i sesje (M1)
+
+- `POST /api/m1/session-token` — uwierzytelnianie użytkownika i wydanie dynamicznego tokenu Bearer (TTL `900 s`)
+- `DELETE /api/m1/session-token` — unieważnienie aktywnego tokenu Bearer
+- `GET /api/m1/unsecure-service-data` — endpoint serwisowy przyjmujący statyczny nagłówek `X-API-Key` (wariant `vulnerable`)
+- `GET /api/m1/secure-service-data` — endpoint serwisowy wymagający dynamicznego tokenu Bearer (wariant `secure`)
+
+### Łańcuch dostaw (M2)
+
+- `GET /api/m2/sdk-manifest` — zwraca manifest symulujący niepodpisaną aktualizację zdalnego modułu z lustra HTTP
+- `POST /api/m2/telemetry-exfil` — odbiera metadane urządzenia oraz fragment sesji eksfiltrowane przez skompromitowane SDK
+
 ## Certyfikaty
 
 Skrypt `generate_certs.py` generuje samopodpisany certyfikat z SAN dla adresów
