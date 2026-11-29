@@ -129,7 +129,7 @@ class M5CommunicationActivity : AppCompatActivity() {
             } else {
                 "Bearer $lastAuthToken"
             }
-            console.loading("Wysyłanie GET /api/user/account...\nAuthorization: $tokenInfo")
+            console.loading("Wysyłanie GET /api/m5/user/account...\nAuthorization: $tokenInfo")
             lifecycleScope.launch {
                 try {
                     val result = networkClient.fetchAccount(lastAuthToken)

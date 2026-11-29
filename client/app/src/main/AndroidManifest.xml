@@ -18,6 +18,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- M1 -->
+        <activity
+            android:name=".m1_credentials.M1CredentialsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <!-- M5 -->
         <activity
             android:name=".m5_communication.M5CommunicationActivity"

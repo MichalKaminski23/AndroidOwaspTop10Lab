@@ -48,7 +48,7 @@ abstract class BaseOkHttpNetworkClient(
         val body = jsonPayload.toRequestBody("application/json".toMediaType())
 
         val request = Request.Builder()
-            .url("$baseUrl/api/auth/login")
+            .url("$baseUrl/api/m5/auth/login")
             .post(body)
             .build()
 
@@ -57,7 +57,7 @@ abstract class BaseOkHttpNetworkClient(
 
     override suspend fun fetchAccount(token: String): HttpResponseResult {
         val requestBuilder = Request.Builder()
-            .url("$baseUrl/api/user/account")
+            .url("$baseUrl/api/m5/user/account")
 
         if (token.isNotBlank()) {
             requestBuilder.addHeader("Authorization", "Bearer $token")

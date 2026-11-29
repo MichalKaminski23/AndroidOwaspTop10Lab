@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">OWASP Vuln</string>
+    <!-- M1: twardo zakodowany token zapasowy w zasobach XML aplikacji podatnej -->
+    <string name="m1_backup_api_token" translatable="false">bk_live_hardcoded_xml_token_2026_PL</string>
 </resources>

@@ -98,9 +98,9 @@ W przypadku HTTPS użyj nazwy `owasp-mobile-lab-server-https`.
 
 ## Endpointy
 
-### Logowanie
+### Logowanie (M5)
 
-`POST /api/auth/login`
+`POST /api/m5/auth/login`
 
 Przykładowe dane żądania:
 
@@ -128,9 +128,9 @@ docker run --name owasp-mobile-lab-server `
 Wartości domyślne są przeznaczone wyłącznie do lokalnego laboratorium i nie
 mogą być używane w środowisku produkcyjnym.
 
-### Dane konta
+### Dane konta (M5)
 
-`GET /api/user/account`
+`GET /api/m5/user/account`
 
 Endpoint wymaga nagłówka Bearer z tokenem zwróconym przez logowanie:
 

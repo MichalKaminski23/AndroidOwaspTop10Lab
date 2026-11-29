@@ -272,26 +272,7 @@ Zrzuty kopii zapasowych (`.ab` oraz rozpakowane dane) gromadzone są w `artifact
 
 ---
 
-#### 4.2. Dlaczego polecenie `dd` wymaga środowiska Linux/WSL i dlaczego często zawodzi?
-W wielu poradnikach internetowych można spotkać uproszczone jednolinijkowe polecenie:
-```bash
-dd if=backup.ab bs=24 skip=1 | openssl zlib -d | tar -xvf -
-```
-W praktyce inżynierskiej i badawczej podejście to napotyka na poważne przeszkody techniczne:
-1. **Brak polecenia `dd` w systemie Windows:** W natywnym terminalu PowerShell ani CMD polecenie `dd` nie istnieje. Wymaga ono zainstalowania i uruchomienia środowiska **WSL (Windows Subsystem for Linux)** lub Git Bash.
-2. **Brak obsługi `zlib` w kompilacjach OpenSSL:** W większości nowoczesnych dystrybucji Linuksa (np. Ubuntu w WSL) narzędzie `openssl` jest kompilowane bez wbudowanego modułu `zlib`, co skutkuje natychmiastowym błędem: `Error: 'zlib' is not a recognized command` lub `zlib not supported`.
-3. **Zmienna długość nagłówka pliku `.ab`:** Format Android Backup nie zawsze ma nagłówek o stałej długości 24 bajtów. Nagłówek jest tekstowy i ma strukturę:
-   ```text
-   ANDROID BACKUP
-   <wersja_formatu: 1 do 5>
-   <flaga_kompresji: 0 lub 1>
-   <algorytm_szyfrowania: none / AES-256>
-   ```
-   W zależności od wersji systemu operacyjnego i znaków końca linii (`\n` vs `\r\n`), nagłówek może mieć 24, 31 lub więcej bajtów. Sztywne obcięcie `skip=1 bs=24` ucina strumień danych w złym miejscu, uszkadzając 2-bajtowy nagłówek strumienia zlib i powodując błąd dekompresji: `incorrect header check` lub `data error`.
-
----
-
-#### 4.3. Automatyzacja pełnego procesu za pomocą skryptu `M09_backup_extractor.py`
+#### 4.2. Automatyzacja pełnego procesu za pomocą skryptu `M09_backup_extractor.py`
 
 Skrypt `artifacts/M09_backup_extractor.py` łączy wszystkie etapy w jednym poleceniu:
 1. Odnajduje `adb` (z `PATH` lub Android SDK) i sprawdza aktywność emulatora.
@@ -328,7 +309,7 @@ extracted_vulnerable/
 
 ---
 
-#### 4.4. Analiza procesu tworzenia kopii w logcat oraz dlaczego powstaje plik `.ab` dla wariantu `secure`
+#### 4.3. Analiza procesu tworzenia kopii w logcat oraz dlaczego powstaje plik `.ab` dla wariantu `secure`
 
 Częstym zjawiskiem budzącym wątpliwości badaczy jest fakt, że po wykonaniu polecenia:
 ```powershell

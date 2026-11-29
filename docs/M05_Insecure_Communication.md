@@ -80,7 +80,7 @@ Wariant podatny symuluje aplikację, w której zignorowano wymogi bezpieczeństw
   }
   ```
 - **Implementacja klienta sieciowego (`VulnerableNetworkClient`):**
-  Aplikacja wysyła zapytania `POST /api/auth/login` (z payloadem `JSONObject`) oraz `GET /api/user/account` z nagłówkiem `Authorization: Bearer <token>` przez nieszyfrowany protokół HTTP.
+  Aplikacja wysyła zapytania `POST /api/m5/auth/login` (z payloadem `JSONObject`) oraz `GET /api/m5/user/account` z nagłówkiem `Authorization: Bearer <token>` przez nieszyfrowany protokół HTTP.
 
 ### 2.2. Wariant bezpieczny (`secure`)
 Wariant bezpieczny realizuje podejście **Defense in Depth** (obrona w głąb):
@@ -185,7 +185,7 @@ W pliku `app/src/secure/java/pl/polsl/owasplab/m5_communication/NetworkClientFac
    - **Użytkownik:** `badacz_owasp`
    - **Hasło:** `MojeSekretneHaslo123!`
 6. Kliknij przycisk **Zaloguj (/login)**.
-7. W Wiresharku zaobserwuj przechwycony pakiet z metodą `POST /api/auth/login`.
+7. W Wiresharku zaobserwuj przechwycony pakiet z metodą `POST /api/m5/auth/login`.
 8. Kliknij na pakiecie prawym przyciskiem myszy i wybierz **Follow -> TCP Stream**.
 
 ### Krok 4: Scenariusz B – Aktywny atak Man-in-the-Middle i przechwytywanie w Burp Suite
@@ -230,9 +230,9 @@ Funkcja **Intercept** w narzędziu Burp Suite to podstawowe narzędzie badawcze 
    - **Hasło:** `Haslo123`
 3. Kliknij przycisk **Zaloguj (/login)**.
 4. Zauważ, że interfejs aplikacji zawiesza się na ikonie ładowania (oczekuje na odpowiedź sieciową).
-5. W oknie Burp Suite pojawi się przechwycone żądanie `POST /api/auth/login`:
+5. W oknie Burp Suite pojawi się przechwycone żądanie `POST /api/m5/auth/login`:
    ```http
-   POST /api/auth/login HTTP/1.1
+   POST /api/m5/auth/login HTTP/1.1
    Host: localhost:8000
    Content-Type: application/json
    Content-Length: 47
@@ -244,7 +244,7 @@ Funkcja **Intercept** w narzędziu Burp Suite to podstawowe narzędzie badawcze 
    - Dopisz dodatkowe parametry w obiekcie JSON, np. `,"role":"superuser"`.
 7. Kliknij przycisk **Forward** w Burp Suite.
 8. Serwer przetwarza żądanie z danymi sfałszowanymi w locie przez badacza, a nie z danymi wpisanymi przez użytkownika w formularzu Androida!
-9. Następnie kliknij w aplikacji **Pobierz dane konta (/account)**, aby zaobserwować w Burp Suite przesyłanie przechwyconego nagłówka `Authorization: Bearer jwt_lab_test_token_1234567890` do endpointu `GET /api/user/account`.
+9. Następnie kliknij w aplikacji **Pobierz dane konta (/account)**, aby zaobserwować w Burp Suite przesyłanie przechwyconego nagłówka `Authorization: Bearer jwt_lab_test_token_1234567890` do endpointu `GET /api/m5/user/account`.
 
 #### 5.2. Modyfikacja odpowiedzi serwera w locie (Response Tampering)
 Modyfikacja odpowiedzi pozwala sprawdzić, czy aplikacja mobilna bezkrytycznie ufa danym zwróconym przez backend:
@@ -262,7 +262,7 @@ Modyfikacja odpowiedzi pozwala sprawdzić, czy aplikacja mobilna bezkrytycznie u
      {"status":"Sukces","token":"sfalszowany_token_jwt","wiadomość":"Zalogowano pomyślnie."}
      ```
 8. Kliknij **Forward**.
-9. **Obserwacja w aplikacji Android:** Aplikacja parsuje odpowiedź i traktuje logowanie jako udane (bypassing client-side authentication check), wyświetlając status `[SUKCES (HTTP 200)]`. Dopiero próba wywołania `GET /api/user/account` z tym sfałszowanym tokenem zostanie odrzucona przez serwer kodem `401 Unauthorized`.
+9. **Obserwacja w aplikacji Android:** Aplikacja parsuje odpowiedź i traktuje logowanie jako udane (bypassing client-side authentication check), wyświetlając status `[SUKCES (HTTP 200)]`. Dopiero próba wywołania `GET /api/m5/user/account` z tym sfałszowanym tokenem zostanie odrzucona przez serwer kodem `401 Unauthorized`.
 
 #### 5.3. Odrzucanie pakietów (Drop) i testy odporności aplikacji
 Przycisk **Drop** w oknie Intercept powoduje natychmiastowe porzucenie połączenia TCP bez wysyłania odpowiedzi. Pozwala to badać:
@@ -304,7 +304,7 @@ Przycisk **Drop** w oknie Intercept powoduje natychmiastowe porzucenie połącze
 Podczas badania wariantu `vulnerable` zaobserwowano pełną podatność na pasywny podsłuch pakietów:
 
 ```http
-POST /api/auth/login HTTP/1.1
+POST /api/m5/auth/login HTTP/1.1
 Content-Type: application/json; charset=UTF-8
 Content-Length: 61
 Host: localhost:8000
@@ -314,7 +314,7 @@ User-Agent: okhttp/5.5.1
 {"username":"badacz_owasp","password":"MojeSekretneHaslo123!"}
 ```
 
-Odpowiedź serwera (`POST /api/auth/login` dla danych `admin` / `admin123`):
+Odpowiedź serwera (`POST /api/m5/auth/login` dla danych `admin` / `admin123`):
 ```http
 HTTP/1.1 200 OK
 content-length: 89
@@ -323,9 +323,9 @@ content-type: application/json
 {"status":"Sukces","token":"jwt_lab_test_token_1234567890","wiadomość":"Zalogowano pomyślnie."}
 ```
 
-Kolejne żądanie pobrania danych wrażliwych (`GET /api/user/account`) ujawnia jawny nagłówek autoryzacji oraz dane PII (PESEL, numer konta, saldo):
+Kolejne żądanie pobrania danych wrażliwych (`GET /api/m5/user/account`) ujawnia jawny nagłówek autoryzacji oraz dane PII (PESEL, numer konta, saldo):
 ```http
-GET /api/user/account HTTP/1.1
+GET /api/m5/user/account HTTP/1.1
 Authorization: Bearer jwt_lab_test_token_1234567890
 Host: localhost:8000
 ```

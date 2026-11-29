@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import pl.polsl.owasplab.databinding.ActivityMainBinding
+import pl.polsl.owasplab.m1_credentials.M1CredentialsActivity
 import pl.polsl.owasplab.m5_communication.M5CommunicationActivity
 import pl.polsl.owasplab.m9_datastorage.M9DataStorageActivity
 import pl.polsl.owasplab.utils.CategoryStatus
@@ -31,8 +32,9 @@ class MainActivity : AppCompatActivity() {
             OwaspCategory(
                 code = "M1",
                 title = "Improper Credential Usage",
-                description = "Niewłaściwe użycie i twarde kodowanie poświadczeń, tokenów oraz kluczy API.",
-                status = CategoryStatus.PLANNED
+                description = "Twardo zakodowane klucze API i backdoory w APK vs dynamiczne tokeny i Keystore.",
+                status = CategoryStatus.READY,
+                destinationActivity = M1CredentialsActivity::class.java
             ),
             OwaspCategory(
                 code = "M2",
