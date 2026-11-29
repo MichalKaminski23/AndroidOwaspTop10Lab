@@ -7,6 +7,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import pl.polsl.owasplab.databinding.ActivityM5CommunicationBinding
+import pl.polsl.owasplab.utils.LabConsole
 import pl.polsl.owasplab.utils.hideKeyboard
 import pl.polsl.owasplab.utils.setupModuleHeader
 
@@ -14,6 +15,7 @@ import pl.polsl.owasplab.utils.setupModuleHeader
 class M5CommunicationActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityM5CommunicationBinding
+    private lateinit var console: LabConsole
     private val networkClient by lazy { NetworkClientFactory.create(this) }
     private var lastAuthToken: String = ""
 
@@ -25,40 +27,58 @@ class M5CommunicationActivity : AppCompatActivity() {
         setupModuleHeader(
             header = binding.header,
             title = "M5: Insecure Communication",
-            subtitle = "Test komunikacji HTTP vs HTTPS z SSL Pinningiem i inspekcją w Burp Suite i Wireshark."
+            subtitle = "Test komunikacji HTTP vs HTTPS z SSL Pinningiem i inspekcją w Burp Suite i Wireshark.",
+            contentView = binding.contentContainer,
         )
 
-        val console = binding.consoleCard.tvConsole
+        console = LabConsole(this, binding.consoleCard)
 
         if (networkClient.supportsPinningControl) {
             binding.switchPinning.visibility = View.VISIBLE
             binding.switchPinning.isChecked = networkClient.isPinningEnabled
             binding.switchPinning.setOnCheckedChangeListener { _, isChecked ->
                 networkClient.isPinningEnabled = isChecked
-                console.text = if (isChecked) {
-                    "[TRYB] Certificate Pinning WŁĄCZONY – połączenie ufa wyłącznie przypiętemu certyfikatowi serwera (Burp Suite zablokowany)."
+                if (isChecked) {
+                    console.info(
+                        title = "Certificate Pinning WŁĄCZONY",
+                        body = "Połączenie ufa wyłącznie przypiętemu certyfikatowi serwera (Burp Suite zablokowany).",
+                        badgeText = "PINNING ON"
+                    )
                 } else {
-                    "[TRYB] Certificate Pinning WYŁĄCZONY – w buildzie debug aplikacja respektuje debug-overrides (możliwa inspekcja HTTPS w Burp Suite)."
+                    console.warning(
+                        title = "Certificate Pinning WYŁĄCZONY",
+                        body = "W buildzie debug aplikacja respektuje debug-overrides (możliwa inspekcja HTTPS w Burp Suite).",
+                        badgeText = "PINNING OFF"
+                    )
                 }
             }
         }
 
         binding.btnPing.setOnClickListener {
             hideKeyboard()
-            console.text = "Wysyłanie zapytania (/api/health)..."
+            console.loading("Wysyłanie zapytania (/api/health)...")
             lifecycleScope.launch {
                 try {
                     val result = networkClient.pingBackend()
-                    val label = if (result.isSuccessful) "SUKCES" else "BŁĄD SERWERA"
-                    console.text = """
-                        [$label (HTTP ${result.code})] Odpowiedź z serwera:
-                        ${result.body}
-                    """.trimIndent()
+                    if (result.isSuccessful) {
+                        console.success(
+                            title = "Odpowiedź z serwera",
+                            body = result.body,
+                            badgeText = "HTTP ${result.code}"
+                        )
+                    } else {
+                        console.warning(
+                            title = "Błąd serwera",
+                            body = result.body,
+                            badgeText = "HTTP ${result.code}"
+                        )
+                    }
                 } catch (e: Exception) {
-                    console.text = """
-                        [BŁĄD POŁĄCZENIA]
-                        ${e.javaClass.simpleName}: ${e.message}
-                    """.trimIndent()
+                    console.error(
+                        title = "Błąd połączenia (${e.javaClass.simpleName})",
+                        details = e.message,
+                        badgeText = "BŁĄD TLS/NET"
+                    )
                 }
             }
         }
@@ -68,7 +88,7 @@ class M5CommunicationActivity : AppCompatActivity() {
             val user = binding.etUsername.text.toString().trim()
             val pass = binding.etPassword.text.toString()
 
-            console.text = "Wysyłanie zapytania logowania dla '$user'..."
+            console.loading("Wysyłanie zapytania logowania dla '$user'...")
             lifecycleScope.launch {
                 try {
                     val result = networkClient.testLogin(user, pass)
@@ -77,48 +97,61 @@ class M5CommunicationActivity : AppCompatActivity() {
                             JSONObject(result.body).optString("token", "")
                         }.getOrDefault("")
 
-                        console.text = """
-                            [SUKCES (HTTP ${result.code})] Wynik logowania:
-                            ${result.body}
-
-                            Token zapisany w sesji – możesz teraz kliknąć 'Pobierz dane konta (/account)', aby przetestować przesyłanie nagłówka Authorization: Bearer.
-                        """.trimIndent()
+                        console.success(
+                            title = "Wynik logowania",
+                            body = result.body,
+                            note = "Token zapisany w sesji – kliknij 'Pobierz dane konta (/account)', aby przetestować nagłówek Authorization: Bearer.",
+                            badgeText = "HTTP ${result.code}"
+                        )
                     } else {
                         lastAuthToken = ""
-                        console.text = """
-                            [ODMOWA / BŁĄD (HTTP ${result.code})] Odpowiedź serwera:
-                            ${result.body}
-                        """.trimIndent()
+                        console.warning(
+                            title = "Odmowa / błąd logowania",
+                            body = result.body,
+                            badgeText = "HTTP ${result.code}"
+                        )
                     }
                 } catch (e: Exception) {
                     lastAuthToken = ""
-                    console.text = """
-                        [BŁĄD LOGOWANIA / TLS]
-                        ${e.javaClass.simpleName}: ${e.message}
-                    """.trimIndent()
+                    console.error(
+                        title = "Błąd logowania / TLS (${e.javaClass.simpleName})",
+                        details = e.message,
+                        badgeText = "BŁĄD TLS/NET"
+                    )
                 }
             }
         }
 
         binding.btnAccount.setOnClickListener {
             hideKeyboard()
-            val tokenInfo =
-                if (lastAuthToken.isBlank()) "(brak tokenu – oczekiwane HTTP 401)" else "Bearer $lastAuthToken"
-            console.text =
-                "Wysyłanie zapytania GET /api/user/account...\nNagłówek Authorization: $tokenInfo"
+            val tokenInfo = if (lastAuthToken.isBlank()) {
+                "(brak tokenu – oczekiwane HTTP 401)"
+            } else {
+                "Bearer $lastAuthToken"
+            }
+            console.loading("Wysyłanie GET /api/user/account...\nAuthorization: $tokenInfo")
             lifecycleScope.launch {
                 try {
                     val result = networkClient.fetchAccount(lastAuthToken)
-                    val label = if (result.isSuccessful) "SUKCES" else "ODMOWA / BŁĄD"
-                    console.text = """
-                        [$label (HTTP ${result.code})] Dane konta:
-                        ${result.body}
-                    """.trimIndent()
+                    if (result.isSuccessful) {
+                        console.success(
+                            title = "Dane konta",
+                            body = result.body,
+                            badgeText = "HTTP ${result.code}"
+                        )
+                    } else {
+                        console.warning(
+                            title = "Odmowa / błąd dostępu",
+                            body = result.body,
+                            badgeText = "HTTP ${result.code}"
+                        )
+                    }
                 } catch (e: Exception) {
-                    console.text = """
-                        [BŁĄD POŁĄCZENIA / TLS]
-                        ${e.javaClass.simpleName}: ${e.message}
-                    """.trimIndent()
+                    console.error(
+                        title = "Błąd połączenia / TLS (${e.javaClass.simpleName})",
+                        details = e.message,
+                        badgeText = "BŁĄD TLS/NET"
+                    )
                 }
             }
         }

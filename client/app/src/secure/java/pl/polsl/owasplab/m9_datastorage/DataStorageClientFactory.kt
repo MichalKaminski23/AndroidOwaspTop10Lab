@@ -10,6 +10,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import pl.polsl.owasplab.utils.LabConsole
 import java.io.File
 
 // M9
@@ -104,42 +105,46 @@ private class SecureDataStorageClient(private val context: Context) : DataStorag
     override suspend fun getStorageDump(): StorageDump = withContext(Dispatchers.IO) {
         val prefsFile = File(context.applicationInfo.dataDir, "shared_prefs/$prefsName.xml")
         val userEntriesCount = securePrefs.all.size
-        val prefsContent = if (prefsFile.exists()) {
-            val raw = prefsFile.readText(Charsets.UTF_8)
+
+        val prefsContent: String
+        val prefsStatus: String
+        val prefsNotice: String
+        val prefsTone: LabConsole.StatusTone
+
+        if (prefsFile.exists()) {
+            prefsContent = prefsFile.readText(Charsets.UTF_8).trim()
             if (userEntriesCount == 0) {
-                """
-                $raw
-
-                [STATUS: CZYSTO - Liczba kluczy użytkownika: 0]
-                Informacja: Wszystkie dane użytkownika (login, token) zostały usunięte!
-                Widoczne powyżej wpisy '__keyset__' to wyłącznie wewnętrzne metadane biblioteki Google Tink,
-                niezbędne do dalszego działania szyfratora w Androidzie.
-                """.trimIndent()
+                prefsStatus = "[STATUS: CZYSTO - Liczba kluczy użytkownika: 0]"
+                prefsNotice = "Wszystkie dane użytkownika (login, token) zostały usunięte. Widoczne powyżej wpisy '__keyset__' to wewnętrzne metadane biblioteki Google Tink."
+                prefsTone = LabConsole.StatusTone.SUCCESS
             } else {
-                """
-                $raw
-
-                [STATUS: DANE ZAPISANE - Liczba zaszyfrowanych kluczy użytkownika: $userEntriesCount]
-                Klucze są zaszyfrowane algorytmem AES-256-SIV, a wartości AES-256-GCM (brak jawnego tekstu).
-                """.trimIndent()
+                prefsStatus = "[STATUS: DANE ZASZYFROWANE - Klucze użytkownika: $userEntriesCount]"
+                prefsNotice = "Klucze zaszyfrowano algorytmem AES-256-SIV, a wartości AES-256-GCM (brak jawnego tekstu)."
+                prefsTone = LabConsole.StatusTone.SUCCESS
             }
         } else {
-            "(Plik $prefsName.xml nie istnieje - brak zapisanych danych w EncryptedSharedPreferences)"
+            prefsContent = "(Plik $prefsName.xml nie istnieje – brak zapisanych danych w EncryptedSharedPreferences)"
+            prefsStatus = "[STATUS: BRAK PLIKU]"
+            prefsNotice = ""
+            prefsTone = LabConsole.StatusTone.MUTED
         }
 
         val noteFile = File(context.filesDir, secretFileName)
         val noteContent = if (noteFile.exists()) {
             val bytes = noteFile.readBytes()
             val hex = bytes.take(64).joinToString("") { "%02x".format(it) }
-            val suffix = if (bytes.size > 64) " ... (${bytes.size} bajtów łącznie)" else ""
-            "[Zaszyfrowany plik binarny AES-256-GCM, rozmiar: ${bytes.size} bajtów]\nHex: $hex$suffix\n\n(Brak czytelnego tekstu jawnego na dysku!)"
+            val suffix = if (bytes.size > 64) " ... (${bytes.size} B łącznie)" else ""
+            "[Zaszyfrowany plik binarny AES-256-GCM, rozmiar: ${bytes.size} bajtów]\nHex: $hex$suffix\n(Brak czytelnego tekstu jawnego na dysku)"
         } else {
-            "(Plik $secretFileName nie istnieje - brak zapisanych danych w zaszyfrowanym pliku)"
+            "(Plik $secretFileName nie istnieje – brak zapisanych danych w zaszyfrowanym pliku)"
         }
 
         StorageDump(
             sharedPrefsFilePath = prefsFile.absolutePath,
             sharedPrefsRawContent = prefsContent,
+            sharedPrefsStatus = prefsStatus,
+            sharedPrefsNotice = prefsNotice,
+            sharedPrefsStatusTone = prefsTone,
             filesDirFilePath = noteFile.absolutePath,
             filesDirRawContent = noteContent
         )

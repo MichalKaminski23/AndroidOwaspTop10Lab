@@ -1,9 +1,77 @@
 <resources>
 
     <style name="Base.Theme.OWASPLab" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">#1A237E</item>
-        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorPrimary">@color/lab_primary</item>
+        <item name="colorOnPrimary">@color/lab_surface</item>
+        <item name="colorPrimaryContainer">@color/lab_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/lab_primary</item>
+        <item name="colorSecondary">@color/lab_accent</item>
+        <item name="colorSurface">@color/lab_surface</item>
+        <item name="colorOnSurface">@color/lab_text_primary</item>
+        <item name="colorSurfaceVariant">@color/lab_background</item>
+        <item name="colorOutline">@color/lab_input_stroke</item>
+        <item name="android:windowBackground">@color/lab_background</item>
     </style>
 
     <style name="Theme.OWASPLab" parent="Base.Theme.OWASPLab" />
+
+    <style name="Widget.OWASPLab.Card" parent="Widget.Material3.CardView.Outlined">
+        <item name="cardBackgroundColor">@color/lab_surface</item>
+        <item name="cardCornerRadius">14dp</item>
+        <item name="cardElevation">1dp</item>
+        <item name="strokeColor">@color/lab_border</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <style name="Widget.OWASPLab.SectionTitle" parent="">
+        <item name="android:textColor">@color/lab_text_primary</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Widget.OWASPLab.TextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox.Dense">
+        <item name="boxCornerRadiusTopStart">10dp</item>
+        <item name="boxCornerRadiusTopEnd">10dp</item>
+        <item name="boxCornerRadiusBottomStart">10dp</item>
+        <item name="boxCornerRadiusBottomEnd">10dp</item>
+        <item name="boxStrokeColor">@color/lab_accent</item>
+        <item name="hintTextColor">@color/lab_primary</item>
+    </style>
+
+    <style name="Widget.OWASPLab.Button.Primary" parent="Widget.Material3.Button">
+        <item name="cornerRadius">10dp</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+    </style>
+
+    <style name="Widget.OWASPLab.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
+        <item name="cornerRadius">10dp</item>
+        <item name="backgroundTint">@color/lab_primary_container</item>
+        <item name="android:textColor">@color/lab_primary</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+    </style>
+
+    <style name="Widget.OWASPLab.Button.Success" parent="Widget.Material3.Button">
+        <item name="cornerRadius">10dp</item>
+        <item name="backgroundTint">@color/lab_success</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+    </style>
+
+    <style name="Widget.OWASPLab.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="cornerRadius">10dp</item>
+        <item name="strokeColor">@color/lab_input_stroke</item>
+        <item name="android:textColor">@color/lab_text_primary</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+    </style>
 </resources>

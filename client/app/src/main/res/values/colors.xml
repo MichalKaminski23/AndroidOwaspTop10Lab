@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lab_primary">#1E3A8A</color>
+    <color name="lab_accent">#2563EB</color>
+    <color name="lab_primary_container">#DBEAFE</color>
+
+    <color name="lab_background">#F1F5F9</color>
+    <color name="lab_surface">#FFFFFF</color>
+    <color name="lab_border">#E2E8F0</color>
+    <color name="lab_input_stroke">#CBD5E1</color>
+
+    <color name="lab_text_primary">#0F172A</color>
+    <color name="lab_text_secondary">#475569</color>
+    <color name="lab_text_muted">#64748B</color>
+
+    <color name="lab_success">#15803D</color>
+    <color name="lab_success_bg">#DCFCE7</color>
+    <color name="lab_danger">#B91C1C</color>
+    <color name="lab_danger_bg">#FEE2E2</color>
+</resources>

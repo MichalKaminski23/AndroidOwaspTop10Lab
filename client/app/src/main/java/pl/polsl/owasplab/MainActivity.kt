@@ -11,6 +11,8 @@ import pl.polsl.owasplab.m9_datastorage.M9DataStorageActivity
 import pl.polsl.owasplab.utils.CategoryStatus
 import pl.polsl.owasplab.utils.OwaspCategory
 import pl.polsl.owasplab.utils.OwaspCategoryAdapter
+import pl.polsl.owasplab.utils.applyEdgeToEdgeInsets
+import pl.polsl.owasplab.utils.bindVariantBadge
 
 class MainActivity : AppCompatActivity() {
 
@@ -21,7 +23,9 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        binding.tvFlavorInfo.text = "Pakiet: ${BuildConfig.FLAVOR.uppercase()}"
+        applyEdgeToEdgeInsets(binding.mainHeader, binding.rvCategories)
+        binding.tvVariantBadge.bindVariantBadge()
+        //binding.tvFlavorInfo.text = "Pakiet: $packageName"
 
         val categories = listOf(
             OwaspCategory(

@@ -1,46 +1,148 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical">
-
-    <TextView
-        android:id="@+id/tvConsoleLabel"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:layout_marginBottom="6dp"
-        android:text="Konsola odpowiedzi / logów:"
-        android:textColor="#424242"
-        android:textSize="13sp"
-        android:textStyle="bold" />
+    android:paddingTop="12dp">
 
     <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardConsole"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="match_parent"
+        app:cardBackgroundColor="#0D1117"
         app:cardCornerRadius="12dp"
         app:cardElevation="2dp"
-        app:strokeColor="#E0E0E0"
+        app:strokeColor="#30363D"
         app:strokeWidth="1dp">
 
-        <ScrollView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:fillViewport="true">
+            android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/tvConsole"
+            <LinearLayout
+                android:id="@+id/consoleHeader"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="#212121"
-                android:fontFamily="monospace"
-                android:padding="12dp"
-                android:text="Gotowy do działania..."
-                android:textColor="#E0E0E0"
-                android:textIsSelectable="true"
-                android:textSize="12sp" />
-        </ScrollView>
+                android:layout_height="40dp"
+                android:background="#161B22"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="6dp">
+
+                <View
+                    android:id="@+id/vStatusDot"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp" />
+
+                <TextView
+                    android:id="@+id/tvConsoleTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="monospace"
+                    android:letterSpacing="0.06"
+                    android:text="KONSOLA"
+                    android:textColor="#C9D1D9"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvConsoleBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="monospace"
+                    android:paddingHorizontal="7dp"
+                    android:paddingVertical="2dp"
+                    android:text="GOTOWY"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <ImageButton
+                    android:id="@+id/btnWrap"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Przełącz zawijanie wierszy"
+                    android:padding="6dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_console_wrap"
+                    app:tint="#58A6FF" />
+
+                <ImageButton
+                    android:id="@+id/btnCopy"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Kopiuj zawartość konsoli"
+                    android:padding="6dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_console_copy"
+                    app:tint="#8B949E" />
+
+                <ImageButton
+                    android:id="@+id/btnExpand"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Powiększ konsolę"
+                    android:padding="6dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_console_expand"
+                    app:tint="#8B949E" />
+
+                <ImageButton
+                    android:id="@+id/btnClear"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Wyczyść konsolę"
+                    android:padding="6dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_console_clear"
+                    app:tint="#8B949E" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#30363D" />
+
+            <ScrollView
+                android:id="@+id/svConsole"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:fillViewport="true"
+                android:scrollbarStyle="insideOverlay">
+
+                <HorizontalScrollView
+                    android:id="@+id/hsvConsole"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fillViewport="true">
+
+                    <TextView
+                        android:id="@+id/tvConsole"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:breakStrategy="simple"
+                        android:fontFamily="monospace"
+                        android:hyphenationFrequency="none"
+                        android:lineSpacingExtra="2dp"
+                        android:padding="12dp"
+                        android:text="Gotowy do działania..."
+                        android:textColor="#E6EDF3"
+                        android:textIsSelectable="true"
+                        android:textSize="11.5sp" />
+                </HorizontalScrollView>
+            </ScrollView>
+        </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
-</LinearLayout>
+</FrameLayout>

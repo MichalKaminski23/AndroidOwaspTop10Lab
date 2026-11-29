@@ -1,13 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.OWASPLab.Card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="12dp"
-    app:cardCornerRadius="12dp"
-    app:cardElevation="2dp"
-    app:strokeWidth="1dp"
-    app:strokeColor="#E0E0E0"
+    android:layout_marginBottom="10dp"
     android:clickable="true"
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground">
@@ -21,43 +17,41 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/tvCategoryCode"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="4dp"
                 android:text="M1"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:textColor="#5C6BC0"
-                android:background="#EDE7F6"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="4dp" />
+                android:textSize="13sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvCategoryTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:layout_marginStart="12dp"
                 android:text="Nazwa kategorii"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="#212121" />
+                android:textColor="@color/lab_text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvStatusBadge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="3dp"
                 android:text="Gotowe"
                 android:textSize="11sp"
-                android:textStyle="bold"
-                android:textColor="#2E7D32"
-                android:background="#E8F5E9"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="3dp" />
+                android:textStyle="bold" />
         </LinearLayout>
 
         <TextView
@@ -65,9 +59,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:lineSpacingExtra="2dp"
             android:text="Krótki opis podatności i scenariusza testowego."
-            android:textSize="13sp"
-            android:textColor="#757575" />
+            android:textColor="@color/lab_text_secondary"
+            android:textSize="13sp" />
 
     </LinearLayout>
 

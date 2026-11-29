@@ -1,10 +1,8 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- M9 -->
+<?xml version="1.0" encoding="utf-8"?><!-- M9 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F5F5F7"
+    android:background="@color/lab_background"
     android:orientation="vertical">
 
     <include
@@ -12,19 +10,19 @@
         layout="@layout/layout_module_header" />
 
     <LinearLayout
+        android:id="@+id/contentContainer"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="16dp">
 
         <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.OWASPLab.Card"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="2dp"
-            app:strokeColor="#E0E0E0"
-            app:strokeWidth="1dp">
+            android:layout_height="wrap_content">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -33,45 +31,61 @@
                 android:padding="14dp">
 
                 <TextView
+                    style="@style/Widget.OWASPLab.SectionTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Dane do zapisu w pamięci urządzenia:"
-                    android:textColor="#212121"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
+                    android:text="Dane do zapisu w pamięci urządzenia" />
 
-                <EditText
-                    android:id="@+id/etUsername"
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.OWASPLab.TextInputLayout"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:autofillHints="username"
-                    android:hint="Użytkownik"
-                    android:inputType="text"
-                    android:text="admin"
-                    android:textSize="14sp" />
+                    android:layout_marginTop="10dp"
+                    android:hint="Użytkownik">
 
-                <EditText
-                    android:id="@+id/etToken"
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etUsername"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:autofillHints="username"
+                        android:inputType="text"
+                        android:text="admin"
+                        android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.OWASPLab.TextInputLayout"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:autofillHints="password"
-                    android:hint="Token sesji / hasło"
-                    android:inputType="text"
-                    android:text="jwt_secret_token_session_998877"
-                    android:textSize="14sp" />
+                    android:layout_marginTop="8dp"
+                    android:hint="Token sesji / hasło">
 
-                <EditText
-                    android:id="@+id/etSecretNote"
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etToken"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:autofillHints="password"
+                        android:inputType="text"
+                        android:text="jwt_secret_token_session_998877"
+                        android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.OWASPLab.TextInputLayout"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:autofillHints=""
-                    android:hint="Tajne dane w pliku"
-                    android:inputType="text"
-                    android:text="Karta: 4111-2222-3333-4444 (CVV: 999)"
-                    android:textSize="14sp" />
+                    android:layout_marginTop="8dp"
+                    android:hint="Tajne dane w pliku">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etSecretNote"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:autofillHints=""
+                        android:inputType="text"
+                        android:text="Karta: 4111-2222-3333-4444 (CVV: 999)"
+                        android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -81,49 +95,46 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnSave"
+                        style="@style/Widget.OWASPLab.Button.Primary"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="4dp"
                         android:layout_weight="1"
-                        android:text="1. Zapisz"
-                        app:cornerRadius="8dp" />
+                        android:text="1. Zapisz" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnRead"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.OWASPLab.Button.Tonal"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
                         android:layout_weight="1"
-                        android:text="2. Odczytaj"
-                        app:cornerRadius="8dp" />
+                        android:text="2. Odczytaj" />
                 </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="8dp"
                     android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnDump"
+                        style="@style/Widget.OWASPLab.Button.Success"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="4dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#2E7D32"
-                        android:text="3. Zbadaj pliki"
-                        app:cornerRadius="8dp" />
+                        android:text="3. Zbadaj pliki" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnClear"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        style="@style/Widget.OWASPLab.Button.Outlined"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
                         android:layout_weight="1"
-                        android:text="4. Wyczyść"
-                        app:cornerRadius="8dp" />
+                        android:text="4. Wyczyść" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

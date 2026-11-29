@@ -5,6 +5,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import pl.polsl.owasplab.databinding.ActivityM9DataStorageBinding
+import pl.polsl.owasplab.utils.LabConsole
 import pl.polsl.owasplab.utils.hideKeyboard
 import pl.polsl.owasplab.utils.setupModuleHeader
 
@@ -12,6 +13,7 @@ import pl.polsl.owasplab.utils.setupModuleHeader
 class M9DataStorageActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityM9DataStorageBinding
+    private lateinit var console: LabConsole
     private val dataStorageClient by lazy { DataStorageClientFactory.create(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,10 +24,11 @@ class M9DataStorageActivity : AppCompatActivity() {
         setupModuleHeader(
             header = binding.header,
             title = "M9: Insecure Data Storage",
-            subtitle = "Niezabezpieczone vs szyfrowane przechowywanie danych (SharedPreferences & Pliki)."
+            subtitle = "Niezabezpieczone vs szyfrowane przechowywanie danych (SharedPreferences & Pliki).",
+            contentView = binding.contentContainer,
         )
 
-        val console = binding.consoleCard.tvConsole
+        console = LabConsole(this, binding.consoleCard)
 
         binding.btnSave.setOnClickListener {
             hideKeyboard()
@@ -33,86 +36,100 @@ class M9DataStorageActivity : AppCompatActivity() {
             val token = binding.etToken.text.toString().trim()
             val secret = binding.etSecretNote.text.toString().trim()
 
-            console.text = "Zapisywanie danych na dysku..."
+            console.loading("Zapisywanie danych na dysku...")
             lifecycleScope.launch {
                 try {
                     dataStorageClient.saveData(UserData(username, token, secret))
-                    console.text = """
-                        [SUKCES] Zapisano dane:
-                        - Użytkownik: $username
-                        - Token: $token
-                        - Notatka w pliku: $secret
-
-                        Kliknij '3. Zbadaj pliki', aby sprawdzić, w jakiej postaci dane znalazły się fizycznie w systemie plików!
-                    """.trimIndent()
+                    console.render(LabConsole.State.SUCCESS, badgeText = "ZAPISANO") {
+                        heading("Zapisano dane w magazynie aplikacji", "#56D364")
+                        spacer()
+                        bullet("Użytkownik", username)
+                        bullet("Token", token)
+                        bullet("Notatka w pliku", secret)
+                        spacer()
+                        note("Kliknij '3. Zbadaj pliki', aby sprawdzić postać fizyczną danych na dysku.")
+                    }
                 } catch (e: Exception) {
-                    console.text = "Błąd zapisu: ${e.message}"
+                    console.error("Błąd zapisu", e.message, badgeText = "BŁĄD ZAPISU")
                 }
             }
         }
 
         binding.btnRead.setOnClickListener {
             hideKeyboard()
-            console.text = "Odczytywanie danych przez DataStorageClient..."
+            console.loading("Odczytywanie danych przez DataStorageClient...")
             lifecycleScope.launch {
                 try {
                     val data = dataStorageClient.readData()
                     if (data == null) {
-                        console.text = "[WYNIK] Brak zapisanych danych (magazyn jest pusty)."
+                        console.info(
+                            title = "Brak zapisanych danych",
+                            body = "Magazyn aplikacji jest obecnie pusty.",
+                            badgeText = "PUSTY"
+                        )
                     } else {
-                        console.text = """
-                            [SUKCES] Odczytano dane w aplikacji:
-                            - Użytkownik: ${data.username}
-                            - Token: ${data.token}
-                            - Notatka w pliku: ${data.secretNote}
-                        """.trimIndent()
+                        console.render(LabConsole.State.SUCCESS, badgeText = "ODCZYTANO") {
+                            heading("Odczytano dane w aplikacji", "#56D364")
+                            spacer()
+                            bullet("Użytkownik", data.username)
+                            bullet("Token", data.token)
+                            bullet("Notatka w pliku", data.secretNote)
+                        }
                     }
                 } catch (e: Exception) {
-                    console.text = "Błąd odczytu: ${e.message}"
+                    console.error("Błąd odczytu", e.message, badgeText = "BŁĄD ODCZYTU")
                 }
             }
         }
 
         binding.btnDump.setOnClickListener {
             hideKeyboard()
-            console.text = "Odczyt fizycznych plików z /data/data/${packageName}..."
+            console.loading("Odczyt fizycznych plików z $packageName...")
             lifecycleScope.launch {
                 try {
                     val dump = dataStorageClient.getStorageDump()
-                    console.text = """
-                        === FIZYCZNA ZAWARTOŚĆ MAGAZYNU (RAW DISK) ===
+                    console.render(LabConsole.State.DUMP, badgeText = "RAW DISK") {
+                        title("FIZYCZNA ZAWARTOŚĆ MAGAZYNU")
 
-                        [1] SharedPreferences:
-                        Ścieżka: ${dump.sharedPrefsFilePath}
-                        Zawartość surowa:
-                        ${dump.sharedPrefsRawContent}
+                        section("1. SharedPreferences")
+                        field("Ścieżka", dump.sharedPrefsFilePath)
+                        spacer()
+                        code(dump.sharedPrefsRawContent)
+                        if (dump.sharedPrefsStatus.isNotBlank()) {
+                            spacer()
+                            status(dump.sharedPrefsStatus, dump.sharedPrefsStatusTone)
+                        }
+                        if (dump.sharedPrefsNotice.isNotBlank()) {
+                            note(dump.sharedPrefsNotice)
+                        }
 
-                        -----------------------------------------------
-                        [2] Plik wewnętrzny:
-                        Ścieżka: ${dump.filesDirFilePath}
-                        Zawartość surowa:
-                        ${dump.filesDirRawContent}
+                        section("2. Plik wewnętrzny (filesDir)")
+                        field("Ścieżka", dump.filesDirFilePath)
+                        spacer()
+                        code(dump.filesDirRawContent)
 
-                        -----------------------------------------------
-                        Podgląd terminalem ADB:
-                        adb shell run-as $packageName cat ${dump.sharedPrefsFilePath}
-                    """.trimIndent()
+                        section("3. Podgląd terminalem ADB")
+                        command("adb shell run-as $packageName cat ${dump.sharedPrefsFilePath}")
+                    }
                 } catch (e: Exception) {
-                    console.text = "Błąd inspekcji dysku: ${e.message}"
+                    console.error("Błąd inspekcji dysku", e.message, badgeText = "BŁĄD")
                 }
             }
         }
 
         binding.btnClear.setOnClickListener {
             hideKeyboard()
-            console.text = "Czyszczenie magazynu danych..."
+            console.loading("Czyszczenie magazynu danych...")
             lifecycleScope.launch {
                 try {
                     dataStorageClient.clearData()
-                    console.text =
-                        "[SUKCES] Wyczyszczono SharedPreferences oraz usunięto plik z katalogu filesDir."
+                    console.success(
+                        title = "Wyczyszczono magazyn danych",
+                        body = "Usunięto wpisy SharedPreferences oraz plik z katalogu filesDir.",
+                        badgeText = "WYCZYSZCZONO"
+                    )
                 } catch (e: Exception) {
-                    console.text = "Błąd czyszczenia: ${e.message}"
+                    console.error("Błąd czyszczenia", e.message, badgeText = "BŁĄD")
                 }
             }
         }

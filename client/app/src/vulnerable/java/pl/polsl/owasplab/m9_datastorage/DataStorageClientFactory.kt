@@ -1,10 +1,11 @@
 package pl.polsl.owasplab.m9_datastorage
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import pl.polsl.owasplab.utils.LabConsole
 import java.io.File
-import androidx.core.content.edit
 
 // M9
 object DataStorageClientFactory {
@@ -56,37 +57,43 @@ private class VulnerableDataStorageClient(private val context: Context) : DataSt
         val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         val userEntriesCount = prefs.all.size
         val prefsFile = File(context.applicationInfo.dataDir, "shared_prefs/$prefsName.xml")
-        val prefsContent = if (prefsFile.exists()) {
-            val raw = prefsFile.readText(Charsets.UTF_8)
+
+        val prefsContent: String
+        val prefsStatus: String
+        val prefsNotice: String
+        val prefsTone: LabConsole.StatusTone
+
+        if (prefsFile.exists()) {
+            prefsContent = prefsFile.readText(Charsets.UTF_8).trim()
             if (userEntriesCount == 0) {
-                """
-                $raw
-
-                [STATUS: CZYSTO - Liczba wpisów w SharedPreferences: 0]
-                Plik XML jest pusty (<map />) - dane zostały wyczyszczone.
-                """.trimIndent()
+                prefsStatus = "[STATUS: CZYSTO - Liczba wpisów w SharedPreferences: 0]"
+                prefsNotice = "Plik XML jest pusty (<map />) – dane zostały wyczyszczone."
+                prefsTone = LabConsole.StatusTone.SUCCESS
             } else {
-                """
-                $raw
-
-                [STATUS: DANE ZAPISANE - Liczba wpisów jawnych: $userEntriesCount]
-                PODATNOŚĆ M9: Wszystkie wartości są utrwalone w czystym tekście XML!
-                """.trimIndent()
+                prefsStatus = "[STATUS: DANE ZAPISANE - Liczba wpisów jawnych: $userEntriesCount]"
+                prefsNotice = "PODATNOŚĆ M9: Wszystkie wartości są utrwalone w czystym tekście XML!"
+                prefsTone = LabConsole.StatusTone.DANGER
             }
         } else {
-            "(Plik $prefsName.xml nie istnieje - brak zapisanych danych w SharedPreferences)"
+            prefsContent = "(Plik $prefsName.xml nie istnieje – brak zapisanych danych w SharedPreferences)"
+            prefsStatus = "[STATUS: BRAK PLIKU]"
+            prefsNotice = ""
+            prefsTone = LabConsole.StatusTone.MUTED
         }
 
         val noteFile = File(context.filesDir, secretFileName)
         val noteContent = if (noteFile.exists()) {
             noteFile.readText(Charsets.UTF_8)
         } else {
-            "(Plik $secretFileName nie istnieje - brak zapisanych danych w pliku)"
+            "(Plik $secretFileName nie istnieje – brak zapisanych danych w pliku)"
         }
 
         StorageDump(
             sharedPrefsFilePath = prefsFile.absolutePath,
             sharedPrefsRawContent = prefsContent,
+            sharedPrefsStatus = prefsStatus,
+            sharedPrefsNotice = prefsNotice,
+            sharedPrefsStatusTone = prefsTone,
             filesDirFilePath = noteFile.absolutePath,
             filesDirRawContent = noteContent
         )

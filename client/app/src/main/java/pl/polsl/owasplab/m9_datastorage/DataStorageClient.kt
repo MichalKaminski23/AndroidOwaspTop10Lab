@@ -1,5 +1,7 @@
 package pl.polsl.owasplab.m9_datastorage
 
+import pl.polsl.owasplab.utils.LabConsole
+
 // M9
 data class UserData(
     val username: String,
@@ -11,6 +13,9 @@ data class UserData(
 data class StorageDump(
     val sharedPrefsFilePath: String,
     val sharedPrefsRawContent: String,
+    val sharedPrefsStatus: String = "",
+    val sharedPrefsNotice: String = "",
+    val sharedPrefsStatusTone: LabConsole.StatusTone = LabConsole.StatusTone.INFO,
     val filesDirFilePath: String,
     val filesDirRawContent: String
 )
