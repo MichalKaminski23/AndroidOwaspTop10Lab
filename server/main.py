@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 
-from routers import m1_credentials, m2_supplychain, m3_auth, m5_communication
+from routers import m1_credentials, m2_supplychain, m3_auth, m4_validation, m5_communication
 
 app = FastAPI(
     title="OWASP Mobile Lab API",
@@ -13,6 +13,7 @@ app = FastAPI(
 app.include_router(m1_credentials.router)
 app.include_router(m2_supplychain.router)
 app.include_router(m3_auth.router)
+app.include_router(m4_validation.router)
 app.include_router(m5_communication.router)
 
 

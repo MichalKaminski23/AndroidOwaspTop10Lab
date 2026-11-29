@@ -17,5 +17,11 @@
             android:exported="true"
             android:windowSoftInputMode="adjustResize"
             tools:ignore="ExportedActivity" />
+        <!-- M4: eksportowana trampolina Intentów bez walidacji (Intent Redirection) -->
+        <activity
+            android:name="pl.polsl.owasplab.m4_validation.M4RedirectTrampolineActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize"
+            tools:ignore="ExportedActivity" />
     </application>
 </manifest>

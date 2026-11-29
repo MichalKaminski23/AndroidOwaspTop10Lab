@@ -37,8 +37,8 @@ Moduł M9 działa w pełni lokalnie na urządzeniu (bez endpointów backendowych
                   |    - Token sesji / hasło (jwt_secret_token...)   |
                   |    - Tajne dane w pliku (Karta: 4111-2222-...)   |
                   |                                                  |
-                  |  [Akcje: 1. Zapisz / 2. Odczytaj /               |
-                  |          3. Zbadaj pliki / 4. Wyczyść]           |
+                  |  [Akcje: 1. Zapisz / 2. Odczytaj / 3. Zbadaj pliki |
+                  |          4. Wyczyść / 5. Audyt M9]                 |
                   +--------------------------------------------------+
                                            │
                           Interfejs: DataStorageClient
@@ -105,9 +105,9 @@ Zaimplementowany w klasie `SecureDataStorageClient` (`app/src/secure/java/pl/pol
 | Aspekt / Mechanizm | Wariant `vulnerable` | Wariant `secure` | Warstwa wspólna / Narzędzia |
 | :--- | :--- | :--- | :--- |
 | **Polityka kopii zapasowych w manifeście** | `app/src/vulnerable/AndroidManifest.xml` (linie 6–10): `android:allowBackup="true"` + `dataExtractionRules` + `fullBackupContent` | `app/src/secure/AndroidManifest.xml` (linie 6–10): `android:allowBackup="false"` | `app/src/main/res/xml/data_extraction_rules.xml` (linie 1–11, sekcja `<device-transfer>`) i `backup_rules.xml` (linie 1–5) |
-| **Magazyn `SharedPreferences`** | `app/src/vulnerable/.../DataStorageClientFactory.kt` (linie 20–25): `getSharedPreferences("user_credentials", ...)` -> jawny XML | `app/src/secure/.../DataStorageClientFactory.kt` (linie 26–40, 42–47): `MasterKey` + `EncryptedSharedPreferences` (`AES256_SIV` / `AES256_GCM`) | Interfejs `DataStorageClient` (`app/src/main/.../m9_datastorage/DataStorageClient.kt`) |
-| **Zapis plików w `filesDir`** | `DataStorageClientFactory.kt` (`vulnerable`, linie 27–28, 36–37): `File(..., "secret_note.txt").writeText(...)` | `DataStorageClientFactory.kt` (`secure`, linie 53–62, 72–81): `EncryptedFile` (`AES256_GCM_HKDF_4KB` -> `secret_note_secure.bin`) | `M9DataStorageActivity.kt` (przyciski `1. Zapisz`..`4. Wyczyść`, linie 30–137) |
-| **Inspekcja dysku i automatyzacja backupu** | `DataStorageClientFactory.kt` (`vulnerable`, linie 56–101): zrzut jawnego XML/TXT (`PODATNOŚĆ M9`) | `DataStorageClientFactory.kt` (`secure`, linie 105–152): weryfikacja `securePrefs.all.size` (wyjaśnienie `__keyset__`) + hex pliku `.bin` | Skrypt `artifacts/M09_backup_extractor.py` (parsowanie `.ab`, dekompresja `zlib`, podgląd i `BackupManagerService`) |
+| **Magazyn `SharedPreferences`** | `app/src/vulnerable/.../DataStorageClientFactory.kt` (linie 21–26): `getSharedPreferences("user_credentials", ...)` -> jawny XML | `app/src/secure/.../DataStorageClientFactory.kt` (linie 28–42, 44–49): `MasterKey` + `EncryptedSharedPreferences` (`AES256_SIV` / `AES256_GCM`) | Interfejs `DataStorageClient` (`app/src/main/.../m9_datastorage/DataStorageClient.kt`) |
+| **Zapis plików w `filesDir`** | `DataStorageClientFactory.kt` (`vulnerable`, linie 28–29, 37–38): `File(..., "secret_note.txt").writeText(...)` | `DataStorageClientFactory.kt` (`secure`, linie 55–64, 74–83): `EncryptedFile` (`AES256_GCM_HKDF_4KB` -> `secret_note_secure.bin`) | `M9DataStorageActivity.kt` (przyciski `1. Zapisz`..`5. Audyt M9`, linie 30–167) |
+| **Inspekcja dysku, Audyt M9 i backup** | `DataStorageClientFactory.kt` (`vulnerable`, linie 57–142): zrzut jawnego XML/TXT (`PODATNOŚĆ M9`) oraz `auditStorageSecurity()` (`FLAG_ALLOW_BACKUP`, brak Keystore) | `DataStorageClientFactory.kt` (`secure`, linie 107–200): weryfikacja `securePrefs.all.size` (wyjaśnienie `__keyset__`), hex `.bin` oraz `auditStorageSecurity()` (`AndroidKeyStore`) | Skrypt `artifacts/M09_backup_extractor.py` (parsowanie `.ab`, dekompresja `zlib`, podgląd i `BackupManagerService`) |
 
 ---
 
@@ -132,11 +132,11 @@ cd C:\Users\Michal\AndroidOwaspTop10Lab\client
 
 ---
 
-### Krok 2: Scenariusz A – Zapis i inspekcja jawnych danych na urządzeniu (`vulnerable`)
+### Krok 2: Scenariusz A – Zapis, inspekcja jawnych danych i Audyt M9 (`vulnerable`)
 1. Uruchom aplikację **OWASP Vuln** i otwórz kafelek **M9: Insecure Data Storage**.
-2. Pozostaw domyślne dane (`admin`, `jwt_secret_token_session_998877`, `Karta: 4111-2222-3333-4444 (CVV: 999)`) i kliknij kolejno **1. Zapisz**, **2. Odczytaj** oraz **3. Zbadaj pliki**.
+2. Pozostaw domyślne dane (`admin`, `jwt_secret_token_session_998877`, `Karta: 4111-2222-3333-4444 (CVV: 999)`) i kliknij kolejno **1. Zapisz**, **2. Odczytaj**, **3. Zbadaj pliki** oraz **5. Audyt M9**.
 3. **Obserwacja w konsoli i w ADB:**
-   - Aplikacja zgłasza **`PODATNOŚĆ M9`** i wyświetla jawny plik XML oraz notatkę tekstową.
+   - Aplikacja zgłasza **`PODATNOŚĆ M9`**, wyświetla jawny plik XML oraz notatkę tekstową, a **5. Audyt M9** wykazuje 4 podatności (w tym `FLAG_ALLOW_BACKUP=true` i brak klucza w Android Keystore).
    - Równoważna weryfikacja z terminala:
      ```powershell
      adb shell "run-as pl.polsl.owasplab.vulnerable cat /data/user/0/pl.polsl.owasplab.vulnerable/shared_prefs/user_credentials.xml"
@@ -159,10 +159,11 @@ cd C:\Users\Michal\AndroidOwaspTop10Lab\client
 ---
 
 ### Krok 4: Scenariusz C – Weryfikacja wariantu bezpiecznego (`secure`) i analiza pliku `.bin`
-1. Uruchom aplikację **OWASP Sec** (`pl.polsl.owasplab.secure`), przejdź do modułu **M9: Insecure Data Storage** i zapisz te same dane (**1. Zapisz** -> **3. Zbadaj pliki**).
-2. **Obserwacja zapisu szyfrowanego:**
+1. Uruchom aplikację **OWASP Sec** (`pl.polsl.owasplab.secure`), przejdź do modułu **M9: Insecure Data Storage** i zapisz te same dane (**1. Zapisz** -> **3. Zbadaj pliki** -> **5. Audyt M9**).
+2. **Obserwacja zapisu szyfrowanego i Audytu M9:**
    - W pliku `user_credentials_secure.xml` zarówno nazwy kluczy (`AES-256-SIV`), jak i wartości (`AES-256-GCM`) są nieczytelnymi ciągami Base64.
    - Plik `secret_note_secure.bin` (93 bajty) prezentowany jest jako surowy szyfrogram heksadecymalny.
+   - **5. Audyt M9** potwierdza `FLAG_ALLOW_BACKUP=false`, aktywne szyfrowanie plików oraz obecność klucza głównego w **Android Keystore** (`w_keystore=true`).
 3. **Test czyszczenia (`4. Wyczyść`):**
    - Kliknij **4. Wyczyść**, a następnie **3. Zbadaj pliki**.
    - Konsola potwierdza `[STATUS: CZYSTO - Liczba kluczy użytkownika: 0]` i wyjaśnia obecność wewnętrznych metadanych `__keyset__` biblioteki Google Tink.

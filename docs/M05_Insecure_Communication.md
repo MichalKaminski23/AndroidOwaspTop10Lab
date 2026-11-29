@@ -36,8 +36,8 @@ Moduł M5 łączy warstwę kliencką Android (`M5CommunicationActivity` w warian
                   |    - Hasło do przechwycenia (domyślnie: admin123)|
                   |    - Switch: Certificate Pinning (tylko secure)  |
                   |                                                  |
-                  |  [Akcje: Ping (/health) / Zaloguj (/login) /     |
-                  |          Pobierz dane konta (/account)]          |
+                  |  [Akcje: 1. Ping (/health) / 2. Zaloguj (/login) /  |
+                  |          3. Konto (/account) / 4. Audyt M5]        |
                   +--------------------------------------------------+
                                            │
                              Interfejs: NetworkClient
@@ -114,7 +114,7 @@ Zaimplementowany w klasie `SecureNetworkClient` (`app/src/secure/java/pl/polsl/o
 | **Adres API i przekierowanie portów** | `client/app/build.gradle.kts` (linie 31–36): `BASE_URL = "http://localhost:8000"` + zadanie `setupAdbReverseHttp` (linie 91–97) | `client/app/build.gradle.kts` (linie 37–43): `BASE_URL = "https://localhost:8443"` + zadanie `setupAdbReverseHttps` (linie 100–106) | `server/routers/m5_communication.py`: `/api/m5/auth/login` (linie 11–25), `/api/m5/user/account` (linie 28–57); `server/main.py`: `/api/health` (linie 18–26) |
 | **Flaga `usesCleartextTraffic`** | `app/src/vulnerable/AndroidManifest.xml` (linia 10): `android:usesCleartextTraffic="true"` | `app/src/secure/AndroidManifest.xml` (linia 10): `android:usesCleartextTraffic="false"` | — |
 | **Polityka certyfikatów (`network_security_config`)** | `app/src/vulnerable/res/xml/network_security_config.xml` (linie 1–13): `cleartextTrafficPermitted="true"` + stałe zaufanie do `user` CA | `app/src/secure/res/xml/network_security_config.xml` (linie 1–19): `cleartextTrafficPermitted="false"`, `user` CA wyłącznie w `<debug-overrides>`, `@raw/server_cert` w `<domain-config>` | Certyfikat serwera w `app/src/secure/res/raw/server_cert.pem` oraz `server/certs/cert.pem` |
-| **Konfiguracja `OkHttpClient` i Pinning** | `app/src/vulnerable/.../NetworkClientFactory.kt` (linie 12–16): domyślny `OkHttpClient.Builder().build()` | `app/src/secure/.../NetworkClientFactory.kt` (linie 13–30) oraz `SecureOkHttpProvider.kt` (linie 14–48): własny `KeyStore` + `TrustManager` + `CertificatePinner` (SHA-256) | `BaseOkHttpNetworkClient` (`app/src/main/.../m5_communication/NetworkClient.kt`, linie 28–74) oraz `M5CommunicationActivity.kt` (`switchPinning`, linie 34–54) |
+| **Konfiguracja `OkHttpClient`, Pinning i Audyt** | `app/src/vulnerable/.../NetworkClientFactory.kt` (linie 14–56): domyślny `OkHttpClient.Builder().build()` + `auditCommunicationSecurity()` | `app/src/secure/.../NetworkClientFactory.kt` (linie 18–92) oraz `SecureOkHttpProvider.kt` (linie 14–48): własny `KeyStore` + `TrustManager` + `CertificatePinner` (SHA-256) + `auditCommunicationSecurity()` | `BaseOkHttpNetworkClient` (`app/src/main/.../m5_communication/NetworkClient.kt`, linie 43–88) oraz `M5CommunicationActivity.kt` (`switchPinning` linie 34–54, `btnAudit` linie 160–186) |
 
 ---
 
@@ -145,13 +145,14 @@ Zaimplementowany w klasie `SecureNetworkClient` (`app/src/secure/java/pl/polsl/o
 
 ---
 
-### Krok 2: Scenariusz A – Pasywny podsłuch transmisji HTTP w Wireshark (`vulnerable`)
-1. Uruchom **Wireshark**, wybierz interfejs **Adapter for loopback traffic capture** i ustaw filtr:
+### Krok 2: Scenariusz A – Audyt M5 oraz pasywny podsłuch HTTP w Wireshark (`vulnerable`)
+1. W aplikacji **OWASP Vuln** otwórz kafelek **M5: Insecure Communication** i kliknij **4. Audyt M5**, aby zweryfikować aktywne parametry (`BASE_URL = http://localhost:8000`, `NetworkSecurityPolicy` pozwalające na Cleartext, brak `CertificatePinner` i zaufanie do `user` CA).
+2. Uruchom **Wireshark**, wybierz interfejs **Adapter for loopback traffic capture** i ustaw filtr:
    ```text
    tcp.port == 8000
    ```
-2. W aplikacji **OWASP Vuln** otwórz kafelek **M5: Insecure Communication**, zostaw `admin` / `admin123` (lub wpisz własne poświadczenia testowe) i kliknij **Zaloguj (/login)**, a następnie **Pobierz dane konta (/account)**.
-3. **Obserwacja:** W Wiresharku kliknij pakiet `POST /api/m5/auth/login` prawym przyciskiem myszy i wybierz **Follow -> TCP Stream**:
+3. Zostaw `admin` / `admin123` (lub wpisz własne poświadczenia testowe) i kliknij **2. Zaloguj (/login)**, a następnie **3. Konto (/account)**.
+4. **Obserwacja:** W Wiresharku kliknij pakiet `POST /api/m5/auth/login` prawym przyciskiem myszy i wybierz **Follow -> TCP Stream**:
    ```http
    POST /api/m5/auth/login HTTP/1.1
    Host: localhost:8000
@@ -168,30 +169,30 @@ Zaimplementowany w klasie `SecureNetworkClient` (`app/src/secure/java/pl/polsl/o
    *(Dla testów HTTPS w Kroku 4 zainstaluj wcześniej certyfikat CA Burpa `cacert.cer` w ustawieniach Androida: `Encryption & credentials -> Install a certificate -> CA certificate`).*
 2. **Modyfikacja żądania w locie (*Request Tampering*):**
    - Włącz **Proxy -> Intercept -> Intercept is on**.
-   - W aplikacji **OWASP Vuln** wpisz np. `jan_kowalski` / `Haslo123` i kliknij **Zaloguj (/login)**.
+   - W aplikacji **OWASP Vuln** wpisz np. `jan_kowalski` / `Haslo123` i kliknij **2. Zaloguj (/login)**.
    - W zatrzymanym żądaniu `POST /api/m5/auth/login` zmień w Burpie ciało JSON na `{"username":"admin","password":"admin123"}` i kliknij **Forward**.
    - **Obserwacja:** Serwer zwraca `HTTP 200` i token konta `admin` mimo innych danych wpisanych na ekranie telefonu.
 3. **Modyfikacja odpowiedzi w locie (*Response Tampering*):**
-   - Wpisz błędne hasło, kliknij **Zaloguj (/login)**, na zatrzymanym żądaniu wybierz **Do intercept -> Response to this request** i kliknij **Forward**.
+   - Wpisz błędne hasło, kliknij **2. Zaloguj (/login)**, na zatrzymanym żądaniu wybierz **Do intercept -> Response to this request** i kliknij **Forward**.
    - Zmień odpowiedź `HTTP/1.1 401 Unauthorized` na `HTTP/1.1 200 OK` z treścią `{"status":"Sukces","token":"sfalszowany_token_jwt","wiadomość":"Zalogowano pomyślnie."}` i kliknij **Forward**.
-   - **Obserwacja:** Interfejs aplikacji wyświetla sukces (`HTTP 200`), co dowodzi, że logika kliencka bezkrytycznie ufa odpowiedzi z sieci (dopiero wywołanie **Pobierz dane konta (/account)** zostanie odrzucone przez backend kodem `HTTP 401`).
+   - **Obserwacja:** Interfejs aplikacji wyświetla sukces (`HTTP 200`), co dowodzi, że logika kliencka bezkrytycznie ufa odpowiedzi z sieci (dopiero wywołanie **3. Konto (/account)** zostanie odrzucone przez backend kodem `HTTP 401`).
 
 ---
 
-### Krok 4: Scenariusz C – Weryfikacja TLS i Certificate Pinningu w wariancie `secure`
+### Krok 4: Scenariusz C – Weryfikacja TLS, Certificate Pinningu i Audytu M5 w wariancie `secure`
 1. Zmień filtr w **Wiresharku** na:
    ```text
    tcp.port == 8443
    ```
-2. Uruchom aplikację **OWASP Sec** (`pl.polsl.owasplab.secure`) i przejdź do modułu **M5: Insecure Communication**.
+2. Uruchom aplikację **OWASP Sec** (`pl.polsl.owasplab.secure`), przejdź do modułu **M5: Insecure Communication** i kliknij **4. Audyt M5**, aby odczytać aktywny skrót SHA-256 certyfikatu serwera (`@raw/server_cert`) oraz potwierdzić blokadę Cleartext w `NetworkSecurityPolicy`.
 3. **Test 1 — Aktywny Certificate Pinning (przełącznik włączony, z proxy Burp Suite):**
-   - Przy włączonym proxy `10.0.2.2:8080` kliknij **Ping (/health)** lub **Zaloguj (/login)**.
+   - Przy włączonym proxy `10.0.2.2:8080` kliknij **1. Ping (/health)** lub **2. Zaloguj (/login)**.
    - **Obserwacja:** Połączenie zostaje natychmiast przerwane po stronie klienta (`SSLHandshakeException` / `SSLPeerUnverifiedException`), ponieważ certyfikat przedstawiony przez proxy Burp Suite nie pasuje do przypiętego skrótu SHA-256 certyfikatu serwera.
 4. **Test 2 — Inspekcja TLS bez proxy (pasywny podsłuch):**
-   - Wyłącz proxy w emulatorze i kliknij **Zaloguj (/login)** oraz **Pobierz dane konta (/account)**.
+   - Wyłącz proxy w emulatorze i kliknij **2. Zaloguj (/login)** oraz **3. Konto (/account)**.
    - **Obserwacja:** Aplikacja loguje się poprawnie (`HTTP 200`), natomiast Wireshark rejestruje wyłącznie negocjację TLS 1.3 oraz nieczytelne pakiety `Encrypted Application Data`.
 5. **Test 3 — Tryb inspekcji debugowej (`switchPinning` wyłączony):**
-   - Włącz z powrotem proxy Burp Suite (`10.0.2.2:8080`), odznacz przełącznik **Certificate Pinning (blokuje Burp Suite)** i wyślij żądanie.
+   - Włącz z powrotem proxy Burp Suite (`10.0.2.2:8080`), odznacz przełącznik **Certificate Pinning (blokuje Burp Suite)** i wyślij żądanie (możesz też kliknąć **4. Audyt M5**, aby zobaczyć zmianę statusu pinningu na `TRYB BADAWCZY (PINNING OFF)`).
    - **Obserwacja:** Dzięki sekcji `<debug-overrides>` w wariancie `debug`, odszyfrowane żądania HTTPS pojawiają się w **Burp Suite -> Proxy -> HTTP history**.
 
 > **Ważne rozróżnienie badawcze (Wireshark vs Burp Suite):** Wireshark jest *snifferem pasywnym* — nie posiada kluczy sesyjnych TLS, dlatego widzi wyłącznie zaszyfrowany ruch (`Encrypted Application Data`), co odpowiada perspektywie atakującego w publicznej sieci Wi-Fi. Burp Suite jest *aktywnym proxy MitM*, które terminuje TLS przy użyciu zainstalowanego w systemie certyfikatu PortSwigger CA — dlatego dopiero **Certificate Pinning** (lub szyfrowanie payloadu w warstwie aplikacji) skutecznie blokuje ten wektor.

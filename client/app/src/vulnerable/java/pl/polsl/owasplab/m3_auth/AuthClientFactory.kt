@@ -195,7 +195,8 @@ private class VulnerableAuthClient(
         val isLoggedIn = prefs.getBoolean(KEY_LOGGED_IN, false)
         val user = prefs.getString(KEY_USER, "(brak sesji)").orEmpty()
         val role = prefs.getString(KEY_ROLE, "brak").orEmpty()
-        val adbCmd = "adb shell am start -n ${context.packageName}/pl.polsl.owasplab.m3_auth.M3ProtectedVaultActivity"
+        val adbCmd =
+            "adb shell am start -n ${context.packageName}/pl.polsl.owasplab.m3_auth.M3ProtectedVaultActivity"
 
         if (isLoggedIn) {
             VaultAccessResult(
@@ -230,8 +231,9 @@ private class VulnerableAuthClient(
             // Dodatkowo ufa lokalnym flagom is_logged_in i session_role z jawnego pliku SharedPreferences.
             val isLoggedIn = prefs.getBoolean(KEY_LOGGED_IN, false)
             val user = prefs.getString(KEY_USER, "(niezalogowany - BYPASS!)").orEmpty()
-            val role = prefs.getString(KEY_ROLE, "brak (omięto logowanie)").orEmpty()
-            val adbCmd = "adb shell am start -n ${context.packageName}/pl.polsl.owasplab.m3_auth.M3ProtectedVaultActivity"
+            val role = prefs.getString(KEY_ROLE, "brak (ominięto logowanie)").orEmpty()
+            val adbCmd =
+                "adb shell am start -n ${context.packageName}/pl.polsl.owasplab.m3_auth.M3ProtectedVaultActivity"
 
             val bypassed = !isLoggedIn
             val stateLabel = when {

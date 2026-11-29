@@ -14,5 +14,10 @@
             android:name="pl.polsl.owasplab.m3_auth.M3ProtectedVaultActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <!-- M4: router Intentów nie jest eksportowany poza aplikację (a dodatkowo chroniony przez IntentSanitizer) -->
+        <activity
+            android:name="pl.polsl.owasplab.m4_validation.M4RedirectTrampolineActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

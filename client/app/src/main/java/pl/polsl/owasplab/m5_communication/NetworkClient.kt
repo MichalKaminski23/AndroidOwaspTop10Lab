@@ -16,6 +16,23 @@ data class HttpResponseResult(
 )
 
 // M5
+data class CommunicationAuditItem(
+    val area: String,
+    val finding: String,
+    val statusLabel: String,
+    val isRisky: Boolean,
+    val detail: String,
+)
+
+// M5
+data class CommunicationAuditReport(
+    val summary: String,
+    val isSecure: Boolean,
+    val items: List<CommunicationAuditItem>,
+    val analysisHint: String,
+)
+
+// M5
 interface NetworkClient {
     val supportsPinningControl: Boolean get() = false
     var isPinningEnabled: Boolean
@@ -25,6 +42,7 @@ interface NetworkClient {
     suspend fun pingBackend(): HttpResponseResult
     suspend fun testLogin(user: String, pass: String): HttpResponseResult
     suspend fun fetchAccount(token: String): HttpResponseResult
+    suspend fun auditCommunicationSecurity(): CommunicationAuditReport
 }
 
 // M5

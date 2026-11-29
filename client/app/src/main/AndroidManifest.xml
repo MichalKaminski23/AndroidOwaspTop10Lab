@@ -33,6 +33,19 @@
             android:name=".m3_auth.M3AuthActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <!-- M4 -->
+        <activity
+            android:name=".m4_validation.M4ValidationActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".m4_validation.M4WebViewActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".m4_validation.M4InternalSecretActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <!-- M5 -->
         <activity
             android:name=".m5_communication.M5CommunicationActivity"

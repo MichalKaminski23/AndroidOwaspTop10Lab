@@ -9,6 +9,7 @@ import pl.polsl.owasplab.databinding.ActivityMainBinding
 import pl.polsl.owasplab.m1_credentials.M1CredentialsActivity
 import pl.polsl.owasplab.m2_supplychain.M2SupplyChainActivity
 import pl.polsl.owasplab.m3_auth.M3AuthActivity
+import pl.polsl.owasplab.m4_validation.M4ValidationActivity
 import pl.polsl.owasplab.m5_communication.M5CommunicationActivity
 import pl.polsl.owasplab.m9_datastorage.M9DataStorageActivity
 import pl.polsl.owasplab.utils.CategoryStatus
@@ -28,7 +29,6 @@ class MainActivity : AppCompatActivity() {
 
         applyEdgeToEdgeInsets(binding.mainHeader, binding.rvCategories)
         binding.tvVariantBadge.bindVariantBadge()
-        //binding.tvFlavorInfo.text = "Pakiet: $packageName"
 
         val categories = listOf(
             OwaspCategory(
@@ -56,7 +56,8 @@ class MainActivity : AppCompatActivity() {
                 code = "M4",
                 title = "Insufficient Input/Output Validation",
                 description = "Brak walidacji danych wejściowych/wyjściowych (np. SQL Injection, WebView, Intent redirection).",
-                status = CategoryStatus.PLANNED
+                status = CategoryStatus.READY,
+                destinationActivity = M4ValidationActivity::class.java
             ),
             OwaspCategory(
                 code = "M5",

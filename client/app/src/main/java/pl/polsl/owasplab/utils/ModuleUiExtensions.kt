@@ -10,6 +10,7 @@ import androidx.core.graphics.toColorInt
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import pl.polsl.owasplab.BuildConfig
 import pl.polsl.owasplab.databinding.LayoutModuleHeaderBinding
 
@@ -46,6 +47,8 @@ fun Activity.applyEdgeToEdgeInsets(headerView: View, contentView: View) {
     WindowCompat.getInsetsController(window, window.decorView).apply {
         isAppearanceLightStatusBars = true
         isAppearanceLightNavigationBars = true
+        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        hide(WindowInsetsCompat.Type.systemBars())
     }
 
     val headerTop = headerView.paddingTop

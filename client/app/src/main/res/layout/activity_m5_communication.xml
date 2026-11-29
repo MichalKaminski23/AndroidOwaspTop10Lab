@@ -96,7 +96,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="4dp"
                         android:layout_weight="1"
-                        android:text="Ping (/health)" />
+                        android:text="1. Ping (/health)" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnLogin"
@@ -105,16 +105,33 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
                         android:layout_weight="1"
-                        android:text="Zaloguj (/login)" />
+                        android:text="2. Zaloguj (/login)" />
                 </LinearLayout>
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAccount"
-                    style="@style/Widget.OWASPLab.Button.Outlined"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Pobierz dane konta (/account)" />
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnAccount"
+                        style="@style/Widget.OWASPLab.Button.Success"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:text="3. Konto (/account)" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnAudit"
+                        style="@style/Widget.OWASPLab.Button.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:text="4. Audyt M5" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

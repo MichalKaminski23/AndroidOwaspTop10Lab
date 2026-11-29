@@ -4,6 +4,7 @@ package pl.polsl.owasplab.m9_datastorage
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
 import androidx.core.content.edit
 import androidx.security.crypto.EncryptedFile
 import androidx.security.crypto.EncryptedSharedPreferences
@@ -12,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import pl.polsl.owasplab.utils.LabConsole
 import java.io.File
+import java.security.KeyStore
 
 // M9
 object DataStorageClientFactory {
@@ -147,6 +149,57 @@ private class SecureDataStorageClient(private val context: Context) : DataStorag
             sharedPrefsStatusTone = prefsTone,
             filesDirFilePath = noteFile.absolutePath,
             filesDirRawContent = noteContent
+        )
+    }
+
+    override suspend fun auditStorageSecurity(): StorageAuditReport = withContext(Dispatchers.IO) {
+        val allowBackupEnabled =
+            (context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP) != 0
+        val prefsFile = File(context.applicationInfo.dataDir, "shared_prefs/$prefsName.xml")
+        val noteFile = File(context.filesDir, secretFileName)
+        val userKeysCount = if (prefsFile.exists()) securePrefs.all.size else 0
+
+        val keystoreAliasExists = runCatching {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                .containsAlias(MasterKey.DEFAULT_MASTER_KEY_ALIAS)
+        }.getOrDefault(false)
+
+        val items = listOf(
+            StorageAuditItem(
+                area = "Kopie zapasowe (android:allowBackup)",
+                finding = "FLAG_ALLOW_BACKUP=$allowBackupEnabled (${context.packageName})",
+                statusLabel = if (allowBackupEnabled) "ALLOWBACKUP=TRUE" else "BEZPIECZNE (ALLOWBACKUP=FALSE)",
+                isRisky = allowBackupEnabled,
+                detail = "Manifest blokuje kopie zapasowe (allowBackup=\"false\"). Nawet wywołanie debugowe w adb backup nie dostarcza kluczy sprzętowych z Keystore.",
+            ),
+            StorageAuditItem(
+                area = "Magazyn EncryptedSharedPreferences",
+                finding = "$prefsName.xml (istnieje=${prefsFile.exists()}, klucze_użytkownika=$userKeysCount)",
+                statusLabel = "BEZPIECZNE (AES-256-SIV / AES-256-GCM)",
+                isRisky = false,
+                detail = "Nazwy kluczy szyfrowane są deterministycznie algorytmem AES-256-SIV, a wartości przez AES-256-GCM (Google Tink).",
+            ),
+            StorageAuditItem(
+                area = "Plik EncryptedFile (filesDir)",
+                finding = "$secretFileName (istnieje=${noteFile.exists()}, rozmiar=${if (noteFile.exists()) noteFile.length() else 0} B)",
+                statusLabel = "BEZPIECZNE (AES256_GCM_HKDF_4KB)",
+                isRisky = false,
+                detail = "Strumieniowe szyfrowanie blokowe chroni poufność i integralność (GMAC) pliku notatki na partycji /data.",
+            ),
+            StorageAuditItem(
+                area = "Zarządzanie kluczami (Android Keystore)",
+                finding = "MasterKey AES256_GCM (alias=${MasterKey.DEFAULT_MASTER_KEY_ALIAS}, w_keystore=$keystoreAliasExists)",
+                statusLabel = "BEZPIECZNE (TEE / STRONGBOX)",
+                isRisky = false,
+                detail = "Klucz główny znajduje się w sprzętowym module bezpieczeństwa Android Keystore i nie opuszcza urządzenia przy ekstrakcji plików.",
+            ),
+        )
+
+        StorageAuditReport(
+            summary = "Konfiguracja M9 bezpieczna: wszystkie dane lokalne są szyfrowane kluczami Android Keystore, a kopie zapasowe zablokowane.",
+            isSecure = !allowBackupEnabled,
+            items = items,
+            analysisHint = "Zapisz dane ('1. Zapisz'), sprawdź zaszyfrowaną postać ('3. Zbadaj pliki') i zweryfikuj wynik 'python M09_backup_extractor.py secure'.",
         )
     }
 }

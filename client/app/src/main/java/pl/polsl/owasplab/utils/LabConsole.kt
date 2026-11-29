@@ -190,6 +190,7 @@ class LabConsole(
             val clipboard =
                 activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             clipboard?.let {
+                @Suppress("UsePropertyAccessSyntax")
                 it.setPrimaryClip(
                     ClipData.newPlainText(
                         "OWASP Lab Console",

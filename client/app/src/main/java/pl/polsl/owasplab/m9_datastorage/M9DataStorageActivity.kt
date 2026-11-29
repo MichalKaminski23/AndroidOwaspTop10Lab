@@ -133,5 +133,37 @@ class M9DataStorageActivity : AppCompatActivity() {
                 }
             }
         }
+
+        binding.btnAudit.setOnClickListener {
+            hideKeyboard()
+            console.loading("Audyt mechanizmów przechowywania danych M9...")
+            lifecycleScope.launch {
+                try {
+                    val report = dataStorageClient.auditStorageSecurity()
+                    console.render(LabConsole.State.DUMP, badgeText = "AUDYT M9") {
+                        title("AUDYT BEZPIECZEŃSTWA DANYCH LOKALNYCH")
+                        spacer()
+                        status(
+                            text = report.summary,
+                            tone = if (report.isSecure) LabConsole.StatusTone.SUCCESS else LabConsole.StatusTone.DANGER,
+                        )
+                        report.items.forEachIndexed { index, item ->
+                            section("${index + 1}. ${item.area}")
+                            field("Mechanizm", item.finding)
+                            field(
+                                label = "Status",
+                                value = item.statusLabel,
+                                valueColorHex = if (item.isRisky) "#FF7B72" else "#7EE787",
+                            )
+                            note(item.detail)
+                        }
+                        section("Wskazówka badawcza")
+                        note(report.analysisHint)
+                    }
+                } catch (e: Exception) {
+                    console.error("Błąd audytu M9", e.message, badgeText = "BŁĄD")
+                }
+            }
+        }
     }
 }

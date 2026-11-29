@@ -136,6 +136,14 @@
                         android:layout_weight="1"
                         android:text="4. Wyczyść" />
                 </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAudit"
+                    style="@style/Widget.OWASPLab.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="5. Audyt M9" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

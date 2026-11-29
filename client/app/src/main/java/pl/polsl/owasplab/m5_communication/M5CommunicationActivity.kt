@@ -100,7 +100,7 @@ class M5CommunicationActivity : AppCompatActivity() {
                         console.success(
                             title = "Wynik logowania",
                             body = result.body,
-                            note = "Token zapisany w sesji – kliknij 'Pobierz dane konta (/account)', aby przetestować nagłówek Authorization: Bearer.",
+                            note = "Token zapisany w sesji – kliknij '3. Konto (/account)', aby przetestować nagłówek Authorization: Bearer.",
                             badgeText = "HTTP ${result.code}"
                         )
                     } else {
@@ -152,6 +152,38 @@ class M5CommunicationActivity : AppCompatActivity() {
                         details = e.message,
                         badgeText = "BŁĄD TLS/NET"
                     )
+                }
+            }
+        }
+
+        binding.btnAudit.setOnClickListener {
+            hideKeyboard()
+            console.loading("Audyt konfiguracji komunikacji sieciowej M5...")
+            lifecycleScope.launch {
+                try {
+                    val report = networkClient.auditCommunicationSecurity()
+                    console.render(LabConsole.State.DUMP, badgeText = "AUDYT M5") {
+                        title("AUDYT BEZPIECZEŃSTWA KOMUNIKACJI")
+                        spacer()
+                        status(
+                            text = report.summary,
+                            tone = if (report.isSecure) LabConsole.StatusTone.SUCCESS else LabConsole.StatusTone.DANGER,
+                        )
+                        report.items.forEachIndexed { index, item ->
+                            section("${index + 1}. ${item.area}")
+                            field("Mechanizm", item.finding)
+                            field(
+                                label = "Status",
+                                value = item.statusLabel,
+                                valueColorHex = if (item.isRisky) "#FF7B72" else "#7EE787",
+                            )
+                            note(item.detail)
+                        }
+                        section("Wskazówka badawcza")
+                        note(report.analysisHint)
+                    }
+                } catch (e: Exception) {
+                    console.error("Błąd audytu M5", e.message, badgeText = "BŁĄD")
                 }
             }
         }
