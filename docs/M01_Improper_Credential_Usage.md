@@ -28,7 +28,7 @@ Konsekwencją podatności M1 jest całkowite przejęcie dostępu do chronionych 
 
 ## 2. Architektura laboratorium i implementacja
 
-Moduł M1 łączy warstwę kliencką Android (`M1CredentialsActivity` w wariantach `vulnerable` oraz `secure`) z dedykowanymi endpointami uwierzytelniania i usług serwisowych w backendzie FastAPI (`server/main.py`).
+Moduł M1 łączy warstwę kliencką Android (`M1CredentialsActivity` w wariantach `vulnerable` oraz `secure`) z dedykowanymi endpointami uwierzytelniania i usług serwisowych w backendzie FastAPI (`server/routers/m1_credentials.py`).
 
 ```
                   +----------------------------------------------+
@@ -68,7 +68,7 @@ Moduł M1 łączy warstwę kliencką Android (`M1CredentialsActivity` w warianta
 +──────────────────────────────────+       +──────────────────────────────────────────────+
 ```
 
-### 2.1. Endpointy backendu (`server/main.py`)
+### 2.1. Endpointy backendu (`server/routers/m1_credentials.py`)
 Serwer FastAPI wystawia cztery dedykowane endpointy w grupie `M1 - Poświadczenia`:
 1. **`POST /api/m1/session-token`:** Weryfikuje dane logowania (`admin` / `admin123`) i generuje losowy, dynamiczny token `Bearer` (`secrets.token_urlsafe(24)`) o czasie życia 900 sekund (`M1_TOKEN_TTL_SECONDS`).
 2. **`DELETE /api/m1/session-token`:** Unieważnia aktywny token `Bearer` w słowniku sesji `M1_DYNAMIC_TOKENS`.
@@ -104,10 +104,32 @@ Zaimplementowany w klasie `VulnerableCredentialClient` (`app/src/vulnerable/java
 
 ### 2.3. Wariant bezpieczny (`secure`)
 Zaimplementowany w klasie `SecureCredentialClient` (`app/src/secure/java/pl/polsl/owasplab/m1_credentials/CredentialClientFactory.kt`) z wykorzystaniem współdzielonego dostawcy przypiętego klienta TLS `SecureOkHttpProvider` (`app/src/secure/java/pl/polsl/owasplab/utils/SecureOkHttpProvider.kt`):
-- **Brak sekretów w APK:** Wariant `secure` nie posiada żadnych stałych kluczy API, sekretów HMAC, kont zapasowych ani wpisów w `strings.xml`.
+- **Brak sekretów w APK:** Wariant `secure` nie posiada żadnych stałych kluczy API, sekretów HMAC, kont zapasowych ani wpisów w `app/src/secure/res/values/strings.xml`.
 - **Wyłączne uwierzytelnianie serwerowe przez HTTPS + Certificate Pinning:** Próba użycia konta `support_admin` trafia do `POST /api/m1/session-token` i zostaje odrzucona przez serwer kodem `HTTP 401`.
-- **Bezpieczny magazyn tokenu sesyjnego:** Dynamiczny token zwrócony przez backend jest zapisywany w `EncryptedSharedPreferences` (`m1_secure_session`) z kluczem głównym `MasterKey.KeyScheme.AES256_GCM` chronionym przez **Android Keystore**.
-- **Pełny cykl życia sesji:** Przed zalogowaniem lub po kliknięciu `4. Wyczyść sesję` (które wywołuje `DELETE /api/m1/session-token` i czyści `EncryptedSharedPreferences`), wywołanie `GET /api/m1/secure-service-data` kończy się kodem `HTTP 401 Unauthorized`.
+- **Bezpieczny magazyn tokenu sesyjnego:** Dynamiczny token zwrócony przez backend jest zapisywany w `EncryptedSharedPreferences` (`m1_secure_session`) z kluczem głównym `MasterKey.KeyScheme.AES256_GCM` chronionym przez **Android Keystore**:
+  ```kotlin
+  private val masterKey: MasterKey by lazy {
+      MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+  }
+  private val securePrefs: SharedPreferences by lazy {
+      EncryptedSharedPreferences.create(
+          context, "m1_secure_session", masterKey,
+          EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+          EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+      )
+  }
+  ```
+- **Pełny cykl życia sesji:** Przed zalogowaniem lub po kliknięciu `4. Wyczyść sesję` (`clearSession()` wywołuje `DELETE /api/m1/session-token` i czyści `EncryptedSharedPreferences`), żądanie `GET /api/m1/secure-service-data` kończy się kodem `HTTP 401 Unauthorized`.
+
+### 2.4. Zestawienie miejsc w kodzie (porównanie `vulnerable` vs `secure`)
+
+| Aspekt / Mechanizm | Wariant `vulnerable` | Wariant `secure` | Warstwa wspólna / Backend |
+| :--- | :--- | :--- | :--- |
+| **Sekrety w kodzie DEX** | `app/src/vulnerable/.../CredentialClientFactory.kt` (linie 26–32): `HARDCODED_API_KEY`, `SERVICE_HMAC_SECRET`, `BACKDOOR_USER`/`PASS` | `app/src/secure/.../CredentialClientFactory.kt` (linie 29–34): wyłącznie nazwy kluczy preferencji, zero sekretów | Interfejs `CredentialClient` (`app/src/main/.../m1_credentials/CredentialClient.kt`, linie 35–40) |
+| **Sekret w zasobach XML** | `app/src/vulnerable/res/values/strings.xml` (linia 4): `m1_backup_api_token` | `app/src/secure/res/values/strings.xml` (linie 1–3): wyłącznie `app_name` | — |
+| **Logowanie i backdoor offline** | `CredentialClientFactory.kt` (`vulnerable`, linie 38–60): `Log.d(TAG, ...)` + `if (username == BACKDOOR_USER && ...)` | `CredentialClientFactory.kt` (`secure`, linie 55–92): brak logów `Logcat` i brak lokalnego obejścia; żądanie HTTPS do serwera | `server/routers/m1_credentials.py` (linie 19–43): `POST /api/m1/session-token` (`secrets.token_urlsafe(24)`) |
+| **Autoryzacja wywołań API** | `CredentialClientFactory.kt` (`vulnerable`, linie 94–113): stały nagłówek `X-API-Key` | `CredentialClientFactory.kt` (`secure`, linie 94–118): dynamiczny `Authorization: Bearer <token>` | `server/routers/m1_credentials.py`: `/api/m1/unsecure-service-data` (linie 60–80) vs `/api/m1/secure-service-data` (linie 83–114) |
+| **Przechowywanie i czyszczenie sesji** | `CredentialClientFactory.kt` (`vulnerable`, linia 36 i 155–159): zwykłe pole `sessionToken` w RAM; `clearSession()` nie blokuje `X-API-Key` | `CredentialClientFactory.kt` (`secure`, linie 39–53 i 157–171): `EncryptedSharedPreferences` + `MasterKey` + `DELETE /api/m1/session-token` | `server/routers/m1_credentials.py` (linie 46–57): `DELETE /api/m1/session-token` |
 
 ---
 
@@ -278,8 +300,9 @@ curl.exe --cacert $cert -i -s https://localhost:8443/api/m1/secure-service-data
 $token = (curl.exe --cacert $cert -s -X POST https://localhost:8443/api/m1/session-token -H "Content-Type: application/json" -d '{\"username\":\"admin\",\"password\":\"admin123\"}' | ConvertFrom-Json).token
 curl.exe --cacert $cert -i -s https://localhost:8443/api/m1/secure-service-data -H "Authorization: Bearer $token"
 
-#    c) unieważnienie sesji -> ponowne wywołanie zwraca HTTP 401
+#    c) unieważnienie sesji -> ponowne wywołanie GET zwraca HTTP 401
 curl.exe --cacert $cert -i -s -X DELETE https://localhost:8443/api/m1/session-token -H "Authorization: Bearer $token"
+curl.exe --cacert $cert -i -s https://localhost:8443/api/m1/secure-service-data -H "Authorization: Bearer $token"
 
 # 6. Ekstrakcja tokenu z zasobów APK narzędziem aapt2 z Android SDK
 D:\AndroidSDK\build-tools\36.0.0\aapt2.exe dump resources C:\Users\Michal\AndroidOwaspTop10Lab\client\app\build\outputs\apk\vulnerable\debug\app-vulnerable-debug.apk | Select-String -Pattern "m1_backup_api_token" -Context 0,1

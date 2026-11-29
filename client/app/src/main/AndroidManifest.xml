@@ -28,6 +28,11 @@
             android:name=".m2_supplychain.M2SupplyChainActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <!-- M3 -->
+        <activity
+            android:name=".m3_auth.M3AuthActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <!-- M5 -->
         <activity
             android:name=".m5_communication.M5CommunicationActivity"

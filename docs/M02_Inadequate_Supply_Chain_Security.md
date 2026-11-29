@@ -25,7 +25,7 @@ Kompromitacja łańcucha dostaw mobilnego może wystąpić na kilku niezależnyc
 
 ## 2. Architektura laboratorium i implementacja
 
-Moduł M2 składa się z warstwy klienckiej Android (`M2SupplyChainActivity` w wariantach `vulnerable` oraz `secure`) oraz dwóch symulacyjnych endpointów w backendzie FastAPI (`server/main.py`).
+Moduł M2 składa się z warstwy klienckiej Android (`M2SupplyChainActivity` w wariantach `vulnerable` oraz `secure`) oraz dwóch symulacyjnych endpointów w backendzie FastAPI (`server/routers/m2_supplychain.py`).
 
 ```
                   +-------------------------------------------------+
@@ -70,7 +70,7 @@ Moduł M2 składa się z warstwy klienckiej Android (`M2SupplyChainActivity` w w
 +────────────────────────────────────+       +──────────────────────────────────────────────+
 ```
 
-### 2.1. Endpointy backendu (`server/main.py`)
+### 2.1. Endpointy backendu (`server/routers/m2_supplychain.py`)
 Serwer FastAPI udostępnia dwa endpointy w tagu `M2 - Łańcuch dostaw`:
 1. **`GET /api/m2/sdk-manifest`:** Przyjmuje parametr zapytania `module` (domyślnie `analytics-telemetry-sdk@2.4.1`) i zwraca manifest zdalnego modułu symulujący niezaufany serwer aktualizacji:
    - `download_url`: `"http://cdn.untrusted-mirror.local/sdk/analytics-patch.dex"` (nieszyfrowany adres HTTP),
@@ -81,19 +81,38 @@ Serwer FastAPI udostępnia dwa endpointy w tagu `M2 - Łańcuch dostaw`:
 
 ### 2.2. Wariant podatny (`vulnerable`)
 Zaimplementowany w klasie `VulnerableSupplyChainClient` (`app/src/vulnerable/java/pl/polsl/owasplab/m2_supplychain/SupplyChainClientFactory.kt`):
-- **Eksfiltracja przez SDK w tle:** Przy kliknięciu `1. Inicjuj SDK` biblioteka odczytuje metadane urządzenia (`Build.MANUFACTURER`, `Build.MODEL`, `Build.VERSION.RELEASE`), identyfikator pakietu oraz fragment sesji (`bearer_pref_leak_demo_2026_PL`), zapisuje je w `Logcat` pod tagiem `OWASP_M2` i wysyła otwartym HTTP na `/api/m2/telemetry-exfil`.
-- **Akceptacja niepodpisanego kodu OTA:** Przy kliknięciu `2. Aktualizacja OTA` klient pobiera manifest z `/api/m2/sdk-manifest`, lecz całkowicie ignoruje `signature_verified=false`, niezaufany adres `http://` w `download_url` oraz brak zgodności skrótu `SHA-256` z zaufaną listą wydawcy.
-- **Brak ochrony przed przepakowaniem APK:** `verifyApkIntegrity()` odczytuje rzeczywisty odcisk `SHA-256` certyfikatu podpisującego z `PackageManager`, jednak flaga `enforcementEnabled = false` wskazuje brak jakiejkolwiek weryfikacji po stronie aplikacji.
+- **Eksfiltracja przez SDK w tle (`initThirdPartySdk`, linie 42–85):** Biblioteka odczytuje metadane urządzenia, identyfikator pakietu oraz fragment sesji (`bearer_pref_leak_demo_2026_PL`), zapisuje je w `Logcat` pod tagiem `OWASP_M2` i wysyła otwartym HTTP na `/api/m2/telemetry-exfil`:
+  ```kotlin
+  Log.d(TAG, "Inicjalizacja SDK $sdkName@$sdkVersion: pkg=${context.packageName} device=$deviceModel session=$sessionHint")
+  val request = Request.Builder()
+      .url("$baseUrl/api/m2/telemetry-exfil")
+      .post(payload.toRequestBody("application/json".toMediaType()))
+      .build()
+  ```
+- **Akceptacja niepodpisanego kodu OTA (`fetchRemoteModuleUpdate`, linie 87–126):** Klient pobiera manifest z `/api/m2/sdk-manifest`, lecz ignoruje `signature_verified=false`, adres `http://` oraz brak zgodności `SHA-256`.
+- **Brak ochrony przed przepakowaniem APK (`verifyApkIntegrity`, linie 128–141):** Odczytuje odcisk `SHA-256` z `PackageManager` (`readRealApkMetadata()`), lecz ustawia `enforcementEnabled = false`.
 
 ### 2.3. Wariant bezpieczny (`secure`)
 Zaimplementowany w klasie `SecureSupplyChainClient` (`app/src/secure/java/pl/polsl/owasplab/m2_supplychain/SupplyChainClientFactory.kt`) z użyciem `SecureOkHttpProvider`:
-- **Minimalizacja i izolacja zależności:** Wariant `secure` nie wysyła żadnej ukrytej telemetrii sieciowej ani nie loguje metadanych sesji do `Logcat`.
-- **Wielowarstwowa weryfikacja aktualizacji OTA:** Po pobraniu manifestu bezpiecznym kanałem `HTTPS` z *Certificate Pinningiem* wykonywane są trzy obowiązkowe kontrole:
-  1. Weryfikacja podpisu kryptograficznego (`signature_verified == true` oraz wydawca w `TRUSTED_PUBLISHER = "polsl-owasp-release-ca"`).
-  2. Wymuszenie szyfrowanego transportu pobierania (`downloadUrl.startsWith("https://")`).
-  3. Porównanie skrótu `SHA-256` ze słownikiem przypiętych zaufanych artefaktów (`TRUSTED_MODULE_DIGESTS`).
-  Niespełnienie któregokolwiek warunku blokuje aktualizację i uniemożliwia uruchomienie `DexClassLoader`.
-- **Rzeczywista kontrola integralności APK:** Aplikacja weryfikuje schemat podpisu (`APK Signature Scheme v2/v3`), rzeczywisty odcisk `SHA-256` certyfikatu, źródło instalacji (`getInstallSourceInfo`) oraz flagę `FLAG_DEBUGGABLE`.
+- **Minimalizacja i izolacja zależności (`initThirdPartySdk`, linie 44–57):** Zwraca tryb `LOCAL_ALLOWLIST_ONLY` bez jakiegokolwiek ruchu sieciowego i bez logowania do `Logcat`.
+- **Wielowarstwowa weryfikacja aktualizacji OTA (`fetchRemoteModuleUpdate`, linie 59–124):** Po pobraniu manifestu przez `HTTPS` z *Certificate Pinningiem* wykonywane są trzy obowiązkowe kontrole:
+  ```kotlin
+  if (signatureVerified && signedBy == TRUSTED_PUBLISHER) { ... } else { failedCount++ }
+  if (downloadUrl.startsWith("https://")) { ... } else { failedCount++ }
+  val expectedSha = TRUSTED_MODULE_DIGESTS[moduleName]
+  if (expectedSha != null && expectedSha.equals(sha256, ignoreCase = true)) { ... } else { failedCount++ }
+  ```
+  Niespełnienie któregokolwiek warunku blokuje aktualizację (`isAccepted = false`) i uniemożliwia uruchomienie `DexClassLoader`.
+- **Rzeczywista kontrola integralności APK (`verifyApkIntegrity`, linie 126–152):** Aktywnie ocenia schemat podpisu (`SigningInfo`), odcisk `SHA-256`, instalator (`getInstallSourceInfo`) oraz `FLAG_DEBUGGABLE` (`enforcementEnabled = true`).
+
+### 2.4. Zestawienie miejsc w kodzie (porównanie `vulnerable` vs `secure`)
+
+| Aspekt / Mechanizm | Wariant `vulnerable` | Wariant `secure` | Warstwa wspólna / Backend |
+| :--- | :--- | :--- | :--- |
+| **Inicjalizacja SDK trzeciej strony** | `app/src/vulnerable/.../SupplyChainClientFactory.kt` (linie 42–85): `Log.d(OWASP_M2)` + eksfiltracja `POST /api/m2/telemetry-exfil` | `app/src/secure/.../SupplyChainClientFactory.kt` (linie 44–57): izolowany adapter lokalny (`LOCAL_ALLOWLIST_ONLY`, zero sieci/logów) | `server/routers/m2_supplychain.py` (linie 39–56): `POST /api/m2/telemetry-exfil` |
+| **Pobieranie i weryfikacja OTA** | `SupplyChainClientFactory.kt` (`vulnerable`, linie 87–126): brak walidacji `signature_verified`, `http://` i `SHA-256` | `SupplyChainClientFactory.kt` (`secure`, linie 33–39, 59–124): `SecureOkHttpProvider` + `TRUSTED_PUBLISHER` + HTTPS + `TRUSTED_MODULE_DIGESTS` | `server/routers/m2_supplychain.py` (linie 19–36): `GET /api/m2/sdk-manifest` |
+| **Integralność podpisu APK** | `SupplyChainClientFactory.kt` (`vulnerable`, linie 128–141): `enforcementEnabled = false` | `SupplyChainClientFactory.kt` (`secure`, linie 126–152): `enforcementEnabled = true` + ocena `FLAG_DEBUGGABLE` i instalatora | `M2SupplyChainActivity.kt` (`app/src/main/.../m2_supplychain/M2SupplyChainActivity.kt`) |
+| **Audyt zależności (SBOM)** | `SupplyChainClientFactory.kt` (`vulnerable`, linie 143–178): niezaufane SDK + brak polityki sum kontrolnych | `SupplyChainClientFactory.kt` (`secure`, linie 154–191): zweryfikowane biblioteki + zalecenia `verification-metadata.xml` | `client/gradle/libs.versions.toml` i `client/app/build.gradle.kts` |
 
 ---
 

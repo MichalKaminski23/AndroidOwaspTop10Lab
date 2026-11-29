@@ -11,6 +11,17 @@ produkcyjnym.
 - dostępny port `8000` (API HTTP); port `8443` jest opcjonalny dla HTTPS
 - sklonowane repozytorium projektu
 
+## Struktura kodu serwera
+
+Backend został podzielony modułowo na konfigurację współdzieloną i osobne routery FastAPI:
+
+- `main.py` — inicjalizacja aplikacji FastAPI, rejestracja routerów i endpoint `/api/health`
+- `core/config.py` — zmienne środowiskowe (`LAB_API_*`), schemat `LoginRequest` oraz mechanizm `HTTPBearer`
+- `routers/m1_credentials.py` — endpointy modułu M1 (`/api/m1/*`)
+- `routers/m2_supplychain.py` — endpointy modułu M2 (`/api/m2/*`)
+- `routers/m3_auth.py` — endpointy modułu M3 (`/api/m3/*`)
+- `routers/m5_communication.py` — endpointy modułu M5 (`/api/m5/*`)
+
 Do uruchomienia przez Docker nie trzeba instalować lokalnie Pythona ani
 pakietów z `requirements.txt`. Są one instalowane podczas budowania obrazu.
 
@@ -152,6 +163,12 @@ podstawiać tu prawdziwych danych osobowych ani finansowych.
 
 - `GET /api/m2/sdk-manifest` — zwraca manifest symulujący niepodpisaną aktualizację zdalnego modułu z lustra HTTP
 - `POST /api/m2/telemetry-exfil` — odbiera metadane urządzenia oraz fragment sesji eksfiltrowane przez skompromitowane SDK
+
+### Uwierzytelnianie i autoryzacja (M3)
+
+- `POST /api/m3/unsecure/auth/login` / `POST /api/m3/secure/auth/login` — logowanie (`janek`/`janek123`, `admin`/`admin123`); wariant `secure` wymusza blokadę brute-force (`HTTP 429` po 3 błędach)
+- `GET /api/m3/unsecure/documents/{doc_id}` / `GET /api/m3/secure/documents/{doc_id}` — test BOLA/IDOR (`101`, `103` należą do `admin`, `102` do `janek`)
+- `POST /api/m3/unsecure/admin-action` / `POST /api/m3/secure/admin-action` — test eskalacji uprawnień przez nagłówek `X-User-Role: admin` vs RBAC serwerowe
 
 ## Certyfikaty
 

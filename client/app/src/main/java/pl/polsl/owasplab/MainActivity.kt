@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import pl.polsl.owasplab.databinding.ActivityMainBinding
 import pl.polsl.owasplab.m1_credentials.M1CredentialsActivity
 import pl.polsl.owasplab.m2_supplychain.M2SupplyChainActivity
+import pl.polsl.owasplab.m3_auth.M3AuthActivity
 import pl.polsl.owasplab.m5_communication.M5CommunicationActivity
 import pl.polsl.owasplab.m9_datastorage.M9DataStorageActivity
 import pl.polsl.owasplab.utils.CategoryStatus
@@ -47,8 +48,9 @@ class MainActivity : AppCompatActivity() {
             OwaspCategory(
                 code = "M3",
                 title = "Insecure Authentication/Authorization",
-                description = "Podatności w procesach uwierzytelniania, walidacji tożsamości i autoryzacji.",
-                status = CategoryStatus.PLANNED
+                description = "Lokalny PIN, brute-force, BOLA/IDOR oraz eskalacja uprawnień RBAC.",
+                status = CategoryStatus.READY,
+                destinationActivity = M3AuthActivity::class.java
             ),
             OwaspCategory(
                 code = "M4",
